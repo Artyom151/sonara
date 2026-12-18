@@ -1,3 +1,6 @@
+import { usePendingUpdate } from '../../platform/updates';
+import { UpdateRow } from './UpdateNotice';
+import { EqPanel } from './EqPanel';
 import { ImportSheet } from './Downloads';
 import { LookSheet } from './LookSheet';
 import { TogetherSheet } from './TogetherSheet';
@@ -9,7 +12,7 @@ import { useEffect, useRef, useState } from 'react';
 import { usePlayer, type Repeat } from '../../store/player';
 import { useLibrary } from '../../store/library';
 import { useUi, type Modal } from '../../store/ui';
-import { useT, type StrKey } from '../i18n';
+import { fmtTime, useLang, useT, type StrKey } from '../i18n';
 import {
   IconBan,
   IconCheck,
@@ -243,8 +246,13 @@ function CreatePlaylist({ m }: { m: Extract<Modal, { type: 'createPlaylist' }> }
 }
 
 function Queue() {
+  const close = useUi(s=>s.close);
+  return <Sheet open onClose={close}><div className="queue-sheet"><QueueRows mobile /></div></Sheet>;
+}
+
+export function QueueRows({ mobile = false }: {mobile?: boolean}) {
   const t = useT();
-  const close = useUi((s) => s.close);
+
   const queue = usePlayer((s) => s.queue);
   const index = usePlayer((s) => s.index);
   const lastRemoved = usePlayer((s) => s.lastRemoved);
@@ -272,14 +280,22 @@ function Queue() {
   };
   useEffect(() => () => dragCleanup.current?.(), []);
   return (
-    <Sheet open onClose={close} title={t('queue')} full>
+    <>
+      {mobile && <div className="total">
+        {t('queue')}
+        {upcoming.length > 1 && <button onClick={()=>{
+          const remaining = queue.slice(0,index+1);
+          usePlayer.getState().patch({queue:remaining, baseQueue:remaining, lastRemoved:null});
+        }}>{t('clear')}</button>}
+      </div>}
+      {mobile && upcoming.length <= 1 && <p>{t('queueEmpty')}</p>}
       {lastRemoved && (
         <div className="queue-undo">
           <span>{t('removedFromQueue')}: {lastRemoved.track.title}</span>
           <button onClick={() => usePlayer.getState().undoRemove()}>{t('undo')}</button>
         </div>
       )}
-      {upcoming.map((tr, i) => (
+      {upcoming.map((tr, i) => mobile && i === 0 ? null : (
         <div key={`${tr.key}-${i}`} data-queue-index={index + i} className={`track-row queue-row ${i === 0 ? 'playing' : ''} ${dragging && dragIndex.current === index + i ? 'queue-dragging' : ''}`} onClick={() => { if (!dragging && !suppressClick.current) usePlayer.getState().jump(index + i); }}>
           <div className="track-art">
             <Art src={tr.artwork} seed={tr.key} />
@@ -287,9 +303,10 @@ function Queue() {
           <div className="track-meta">
             <div className="track-title">{tr.title}</div>
             <div className="track-sub">
-              <SourceMark source={tr.source} /> {tr.artist}
+              {!mobile && <SourceMark source={tr.source} />} {tr.artist}
             </div>
           </div>
+          {mobile && <small>{fmtTime(tr.duration)}</small>}
           {i > 0 && (
             <><button
               className="queue-grip"
@@ -316,7 +333,7 @@ function Queue() {
                 usePlayer.getState().moveAt(index + i, to);
                 requestAnimationFrame(() => document.querySelectorAll<HTMLButtonElement>('.queue-grip')[to - index - 1]?.focus());
               }}
-            >⠿</button><button
+            >{mobile ? '=' : '⠿'}</button><button
               className="row-btn"
               aria-label={t('removeFromQueue')}
               onClick={(e) => {
@@ -329,7 +346,7 @@ function Queue() {
           )}
         </div>
       ))}
-    </Sheet>
+    </>
   );
 }
 
@@ -395,7 +412,19 @@ function ArtistChooser({ m }: { m: Extract<Modal, { type: 'artists' }> }) {
   );
 }
 
+function NotificationsSheet() {
+  const ru = useLang() === 'ru';
+  const info = usePendingUpdate();
+  const close = useUi((s) => s.close);
+  return (
+    <Sheet open onClose={close} title={ru ? 'Уведомления' : 'Notifications'}>
+      {info ? <UpdateRow info={info} onAction={close} /> : <p className="empty">{ru ? 'Новых уведомлений нет' : 'No new notifications'}</p>}
+    </Sheet>
+  );
+}
+
 export function Modals() {
+  const t = useT();
   const modals = useUi((s) => s.modals);
   return (
     <>
@@ -409,6 +438,10 @@ export function Modals() {
             return <CreatePlaylist key={i} m={m} />;
           case 'queue':
             return <Queue key={i} />;
+          case 'notifications':
+            return <NotificationsSheet key={i} />;
+          case 'equalizer':
+            return <Sheet key={i} open onClose={() => useUi.getState().close()} title={t('equalizer')}><EqPanel /></Sheet>;
           case 'lyrics':
             return <LyricsSheet key={i} />;
           case 'confirm':

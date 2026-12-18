@@ -92,12 +92,18 @@ function sdkDir() {
   return process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || join(homedir(), 'Android', 'Sdk');
 }
 
+// Gradle does not discover the default Android Studio SDK directory on its own.
+const sdk = sdkDir();
+const sdkEnv = !process.env.ANDROID_HOME && !process.env.ANDROID_SDK_ROOT && existsSync(join(sdk, 'platforms'))
+  ? { ANDROID_HOME: sdk }
+  : {};
+
 const gradlew = win ? 'gradlew.bat' : './gradlew';
 const args = process.argv.slice(2).length ? process.argv.slice(2) : ['assembleDebug'];
 const child = spawn(gradlew, [...args, ...extra], {
   cwd: 'android',
   stdio: 'inherit',
   shell: win,
-  env: { ...process.env, JAVA_HOME: jdk, PATH: `${join(jdk, 'bin')}${win ? ';' : ':'}${process.env.PATH}` },
+  env: { ...process.env, ...sdkEnv, JAVA_HOME: jdk, PATH: `${join(jdk, 'bin')}${win ? ';' : ':'}${process.env.PATH}` },
 });
 child.on('exit', (code) => process.exit(code ?? 1));

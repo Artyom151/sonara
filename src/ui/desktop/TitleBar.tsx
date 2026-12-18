@@ -4,7 +4,8 @@ import { isTauri } from '../../platform';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { Avatar } from '../components/Avatar';
-import { Logo } from '../components/Brand';
+import { Notifications } from '../components/Navigation';
+import { IconBooks, IconSearch } from '../icons';
 import { useT } from '../i18n';
 
 type Win = Awaited<ReturnType<typeof getWin>>;
@@ -20,15 +21,14 @@ function UserChip() {
   const name = profile?.displayName || fallback || t('listener');
   return (
     <button className="top-user glass-press" onClick={() => setTab('profile')} aria-label={t('profile')}>
-      <span>{name}</span>
       <Avatar avatar={profile?.avatar} name={name} size={28} />
     </button>
   );
 }
 
 /** Window chrome: brand, user chip, a drag strip and, off macOS, minimise / maximise / close. */
-export function TitleBar() {
-  const setTab = useUi((s) => s.setTab);
+export function TitleBar({ playerOpen, togglePlayer }: { playerOpen: boolean; togglePlayer: () => void }) {
+  const t = useT();
   const [win, setWin] = useState<Win | null>(null);
   const [maximized, setMaximized] = useState(false);
 
@@ -45,11 +45,14 @@ export function TitleBar() {
 
   return (
     <div className="titlebar" data-tauri-drag-region>
-      <button className="top-brand" onClick={() => setTab('home')} aria-label="Sonara">
-        <Logo size={24} />
-        <span>Sonara</span>
-      </button>
       <div className="top-spacer" data-tauri-drag-region />
+      <button className="global-search" onClick={() => {
+        useUi.setState((s) => ({ tab: 'search', stacks: { ...s.stacks, search: [] } }));
+        requestAnimationFrame(() => document.getElementById('catalog-search')?.focus());
+      }}><IconSearch size={18} />{t('searchPlaceholder')}</button>
+      <div className="top-spacer" data-tauri-drag-region />
+      <Notifications />
+      <button className="icon-button" aria-label={t('playerCover')} aria-pressed={playerOpen} onClick={togglePlayer}><IconBooks size={19} /></button>
       <UserChip />
       {/* macOS keeps its native traffic lights (tauri.macos.conf.json). */}
       {win && !isMac && (

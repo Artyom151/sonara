@@ -7,6 +7,7 @@ export interface Profile {
   /** 'preset:<n>' or an image URL (Storage URL, or data: URL in mock mode). */
   avatar: string;
   email?: string;
+  bio?: string;
 }
 
 export interface Comment {
@@ -42,6 +43,8 @@ export interface SyncRow {
   likes_at?: number | null;
 }
 
+export type ProfilePatch = Partial<Pick<Profile, 'username' | 'displayName' | 'avatar' | 'bio'>>;
+
 export interface AccountProvider {
   kind: 'supabase' | 'mock';
   restore(): Promise<Profile | null>;
@@ -49,7 +52,7 @@ export interface AccountProvider {
   signUp(input: SignUpInput): Promise<{ profile?: Profile; needsConfirm?: boolean }>;
   resendConfirmation(email: string): Promise<void>;
   signOut(): Promise<void>;
-  updateProfile(id: string, patch: Partial<Pick<Profile, 'username' | 'displayName' | 'avatar'>>): Promise<Profile>;
+  updateProfile(id: string, patch: ProfilePatch): Promise<Profile>;
   usernameAvailable(username: string, selfId?: string): Promise<boolean>;
   uploadAvatar(id: string, file: Blob): Promise<string>;
   likes: {
