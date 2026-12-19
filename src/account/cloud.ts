@@ -44,9 +44,6 @@ interface PlaylistsSection {
 /** Preferences that follow the account. Graphics, island, Discord etc. stay per device. */
 const PREF_KEYS = [
   'lang',
-  'accentMode',
-  'customAccent',
-  'tintInterface',
   'glass',
   'sources',
   'region',

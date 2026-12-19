@@ -174,3 +174,11 @@
   color: #d3d4d7;
 }
 .sheet-list .queue-sheet .queue-grip:active { color: #fff; }
+
+.fullplayer .player-action-icon {
+  display: block;
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+  pointer-events: none;
+}

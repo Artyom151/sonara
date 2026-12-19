@@ -1,3 +1,8 @@
+import downloadIcon from '../../../assets/download.png?no-inline';
+import lyricsIcon from '../../../assets/lyrics.png?no-inline';
+import commentsIcon from '../../../assets/message-text-2(2).png?no-inline';
+import equalizerIcon from '../../../assets/setting.png?no-inline';
+import shareIcon from '../../../assets/share.png?no-inline';
 import { animate, AnimatePresence, motion, useDragControls, useMotionValue, type PanInfo } from 'motion/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CommentsPanel, useComments } from '../account/Comments';
@@ -21,9 +26,7 @@ import {
   IconBackward,
   IconBan,
   IconChevronDown,
-  IconComment,
   IconDownload,
-  IconSliders,
   IconForward,
   IconHeart,
   IconMore,
@@ -33,7 +36,6 @@ import {
   IconPlus,
   IconQueue,
   IconQuote,
-  IconShare,
   IconShuffle,
   IconSpeaker,
   IconSpeakerLow,
@@ -414,7 +416,7 @@ export function Volume() {
   );
 }
 
-export function DownloadTrack({ track }: { track: Track }) {
+export function DownloadTrack({ track, icon }: { track: Track; icon?: string }) {
   const t = useT();
   const downloaded = useOffline((s) => !!s.items[track.key]);
   const pending = useOffline((s) => s.queue.some((item) => item.track.key === track.key));
@@ -422,9 +424,13 @@ export function DownloadTrack({ track }: { track: Track }) {
   const label = downloaded ? t('downloads') : failed ? t('retry') : t('download');
   return (
     <button className="icon-button" aria-label={label} title={label} aria-pressed={downloaded} disabled={pending || downloaded} onClick={() => download([track])}>
-      {pending ? <span className="spinner" /> : <IconDownload size={19} filled={downloaded} />}
+      {pending ? <span className="spinner" /> : icon ? <PlayerActionIcon src={icon} /> : <IconDownload size={19} filled={downloaded} />}
     </button>
   );
+}
+
+function PlayerActionIcon({ src }: { src: string }) {
+  return <img className="player-action-icon" src={src} width={21} height={21} alt="" draggable={false} />;
 }
 
 /** The full-screen player: a cover-first layout after the desktop reference, adapted to phones. */
@@ -464,7 +470,7 @@ export function Player() {
   const showComments = () => (desktop ? setView('comments') : open({ type: 'comments' }));
   const commentsButton = (
     <button className="pl-btn comment-btn" aria-label={t('comments')} onClick={showComments}>
-      <IconComment size={19} />
+      <PlayerActionIcon src={commentsIcon} />
       {comments.length > 0 && <i className="badge">{comments.length > 99 ? '99+' : comments.length}</i>}
     </button>
   );
@@ -540,14 +546,14 @@ export function Player() {
             <PlaybackControls />
             <div className="player-tools">
               <button className="icon-button" aria-label={t('queue')} onClick={() => open({ type: 'queue' })}><IconQueue size={19} /></button>
-              <button className="icon-button" aria-label={t('equalizer')} onClick={() => open({ type: 'equalizer' })}><IconSliders size={19} /></button>
-              <DownloadTrack track={track} />
+              <button className="icon-button" aria-label={t('equalizer')} onClick={() => open({ type: 'equalizer' })}><PlayerActionIcon src={equalizerIcon} /></button>
+              <DownloadTrack track={track} icon={downloadIcon} />
               <button className="icon-button" aria-label={t('lyrics')} aria-pressed={view === 'lyrics'} onClick={() => {
                 setPanel(null);
                 setView(view === 'lyrics' ? 'cover' : 'lyrics');
-              }}><IconQuote size={18} /></button>
+              }}><PlayerActionIcon src={lyricsIcon} /></button>
               {commentsButton}
-              <button className="icon-button" aria-label={t('share')} onClick={() => shareTrack(track, t('copied'))}><IconShare size={18} /></button>
+              <button className="icon-button" aria-label={t('share')} onClick={() => shareTrack(track, t('copied'))}><PlayerActionIcon src={shareIcon} /></button>
             </div>
           </footer>
         </motion.div>

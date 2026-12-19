@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-export type AccentMode = 'system' | 'artwork' | 'sonara' | 'custom';
 export type Lang = 'auto' | 'en' | 'ru';
 export type ThemeMode = 'system' | 'dark' | 'light';
 export type RailSide = 'left' | 'right';
@@ -9,10 +8,6 @@ export type RailSide = 'left' | 'right';
 export interface Settings {
   lang: Lang;
   theme: ThemeMode;
-  accentMode: AccentMode;
-  customAccent: string;
-  /** Tint the whole interface (backgrounds, glass) with the accent palette. */
-  tintInterface: boolean;
   glass: 'clear' | 'tinted';
   reduceMotion: boolean;
    showSplash: boolean;
@@ -58,9 +53,6 @@ export const useSettings = create<Settings>()(
     (set) => ({
       lang: 'auto',
       theme: 'system',
-      accentMode: 'system',
-      customAccent: '#8b5cf6',
-      tintInterface: false,
       glass: 'clear',
       reduceMotion: false,
        showSplash: true,
@@ -99,13 +91,12 @@ export const useSettings = create<Settings>()(
     }),
     {
       name: 'sonara.settings',
-      version: 1,
+      version: 2,
       partialize: ({ set: _, ...rest }) => rest,
-      // 2.0: the interface is neutral by default (colour comes from the artwork); the tint can be turned back on.
-      migrate: (state, version) => {
-        const s = state as Partial<Settings>;
-        if (version < 1) s.tintInterface = false;
-        return s as Settings;
+      migrate: (state) => {
+        const previous = state as Partial<Settings> & { accentMode?: unknown; customAccent?: unknown; tintInterface?: unknown };
+        const { accentMode: _mode, customAccent: _accent, tintInterface: _tint, ...settings } = previous;
+        return settings as Settings;
       },
     },
   ),

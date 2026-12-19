@@ -4,11 +4,10 @@ import { updatesSupported, useUpdates } from '../../platform/updates';
 import { autoPickBypass, bypassAutoSupported, BYPASS_HOSTS, bypassSupported, type BypassPreset, type BypassService, type BypassServiceConfig } from '../../platform/dpi';
 import { SOURCE_ORDER, SOURCES } from '../sources';
 import { useEffect, useState } from 'react';
-import { isAndroid, isTauri, platformName } from '../../platform';
+import { isTauri, platformName } from '../../platform';
 import { useLibrary } from '../../store/library';
-import { useSettings, type AccentMode } from '../../store/settings';
+import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
-import { getSystemPalette } from '../../theme/dynamic';
 import { Logo } from '../components/Brand';
 import { Select, Toggle } from '../components/controls';
 import { toast } from '../components/Toast';
@@ -20,7 +19,6 @@ import { pull, useCloud } from '../../account/cloud';
 import { Avatar } from '../components/Avatar';
 import { useDesktop } from '../useMedia';
 
-const SWATCHES = ['#8b5cf6', '#ff375f', '#ff9f0a', '#ffd60a', '#30d158', '#64d2ff', '#0a84ff', '#bf5af2', '#ff6482'];
 const REGIONS = ['US', 'GB', 'DE', 'FR', 'RU', 'UA', 'KZ', 'BR', 'JP', 'KR', 'IN', 'TR', 'PL', 'ES', 'IT', 'CA', 'AU'];
 
 function Cell({ icon, color, label, hint, children, noicon }: { icon?: React.ReactNode; color?: string; label: string; hint?: string; children?: React.ReactNode; noicon?: boolean }) {
@@ -161,19 +159,6 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
   const account = useAccount();
   const desktop = useDesktop();
   const cloud = useCloud();
-  const [dynamicOk, setDynamicOk] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    getSystemPalette().then((p) => setDynamicOk(p.supported));
-  }, []);
-
-  const accentOptions: { value: AccentMode; label: string }[] = [
-    ...(isAndroid ? [{ value: 'system' as const, label: t('accentSystem') }] : []),
-    { value: 'artwork', label: t('accentArtwork') },
-    { value: 'sonara', label: t('accentSonara') },
-    { value: 'custom', label: t('accentCustom') },
-  ];
-
   return (
     <div className="screen settings">
       <div className="nav-bar">
@@ -209,19 +194,6 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
             />
           </Cell>
         )}
-        <Cell noicon label={t('accent')} hint={s.accentMode === 'system' && dynamicOk === false ? t('dynamicUnsupported') : undefined}>
-          <Select value={!isAndroid && s.accentMode === 'system' ? 'artwork' : s.accentMode} options={accentOptions} onChange={(v) => s.set({ accentMode: v })} />
-        </Cell>
-        {s.accentMode === 'custom' && (
-          <div className="swatches">
-            {SWATCHES.map((c) => (
-              <button key={c} className={`swatch ${s.customAccent === c ? 'on' : ''}`} style={{ background: c, color: c }} onClick={() => s.set({ customAccent: c })} aria-label={c} />
-            ))}
-          </div>
-        )}
-        <Cell noicon label={t('tintInterface')} hint={t('tintInterfaceHint')}>
-          <Toggle checked={s.tintInterface} onChange={(v) => s.set({ tintInterface: v })} />
-        </Cell>
         <Cell noicon label={t('glassStyle')}>
           <Select value={s.glass} options={[{ value: 'clear', label: t('glassClear') }, { value: 'tinted', label: t('glassTinted') }]} onChange={(v) => s.set({ glass: v })} />
         </Cell>
