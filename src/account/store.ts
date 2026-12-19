@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { mockProvider } from './mock';
 import { remoteProvider, supabase } from './remote';
 import { squareImage } from './image';
-import { normalizeUsername, USERNAME_RE, type AccountProvider, type Profile, type ProfilePatch, type SignUpInput } from './types';
+import { normalizeUsername, USERNAME_RE, type AccountProvider, type Profile, type SignUpInput } from './types';
 
 /**
  * Account state. Supabase is used when configured (.env); the offline mock
@@ -35,7 +35,7 @@ interface AccountState {
   demo: () => Promise<void>;
   resend: () => Promise<void>;
   signOut: () => Promise<void>;
-  update: (patch: ProfilePatch) => Promise<void>;
+  update: (patch: Partial<Pick<Profile, 'username' | 'displayName' | 'avatar'>>) => Promise<void>;
   uploadAvatar: (file: Blob) => Promise<string>;
   usernameAvailable: (username: string) => Promise<boolean>;
 }
@@ -124,8 +124,7 @@ export const useAccount = create<AccountState>((set, get) => ({
       patch.username = normalizeUsername(patch.username);
       if (!USERNAME_RE.test(patch.username)) throw new Error('username_invalid');
     }
-    const fields = { ...patch, ...(patch.bio !== undefined && { bio: patch.bio.trim().slice(0, 160) }) };
-    const profile = await get().provider().updateProfile(p.id, fields);
+    const profile = await get().provider().updateProfile(p.id, patch);
     set({ profile });
   },
 

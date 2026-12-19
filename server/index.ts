@@ -43,7 +43,6 @@ const api = createCoreApi((url, init) => fetch(url, init), undefined, {
 api.dz.lib = {
   searchTracks: (q) => deezer.searchTracks(q),
   searchArtists: (q) => deezer.searchArtists(q),
-  searchAlbums: (q) => deezer.searchAlbums(q),
   searchPlaylists: (q) => deezer.searchPlaylists(q),
   getArtist: (id) => deezer.getArtist(id),
   getArtistAlbums: (id) => deezer.getArtistAlbums(id),

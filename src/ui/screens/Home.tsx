@@ -1,4 +1,3 @@
-import { HomeOverview } from './Mobile';
 import { api } from '../../core';
 import type { HomeData, Playlist, Track, TrendingGenre } from '../../core/types';
 import { useLibrary } from '../../store/library';
@@ -11,7 +10,9 @@ import { compact, useT } from '../i18n';
 import { IconHeart, IconPlay } from '../icons';
 import { useAsync } from '../useAsync';
 import { usePersonalPicks } from '../../player/recommend';
-import { playPlaylist } from '../components/Featured';
+import { useDesktop } from '../useMedia';
+import { WaveHero } from '../desktop/WaveHero';
+import { Featured, Greeting, RecentTiles, playPlaylist } from '../components/Featured';
 
 export function TrendTile({ g }: { g: TrendingGenre }) {
   const push = useUi((s) => s.push);
@@ -20,7 +21,7 @@ export function TrendTile({ g }: { g: TrendingGenre }) {
       <div className="trend-art">
         <Art src={g.artwork} seed={g.title} />
         <span className="trend-badge glass">
-          <IconHeart size={8} filled />
+          <IconHeart size={8} filled style={{ color: '#ff6b81' }} />
           <span>{compact(g.likes)}</span>
         </span>
       </div>
@@ -72,19 +73,92 @@ export function useHome() {
   return useAsync<HomeData>(`home:${sources.soundcloud}:${sources.youtube}:${sources.deezer ?? true}:${!!key}`, () => api.home());
 }
 
+function Skeleton({ rows }: { rows?: boolean }) {
+  if (rows)
+    return (
+      <div>
+        {Array.from({ length: 4 }, (_, i) => (
+          <div key={i} style={{ display: 'flex', gap: 12, padding: '8px var(--gutter)' }}>
+            <div className="sk" style={{ width: 36, height: 36, borderRadius: 6 }} />
+            <div style={{ flex: 1 }}>
+              <div className="sk" style={{ width: '55%', height: 11, borderRadius: 4 }} />
+              <div className="sk" style={{ width: '30%', height: 9, borderRadius: 4, marginTop: 6 }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  return (
+    <div className="skeleton">
+      <div className="hscroll">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="sk" style={{ width: 60, height: 60, borderRadius: 12 }} />
+        ))}
+      </div>
+      <div className="hscroll" style={{ marginTop: 40 }}>
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="sk" style={{ width: 222, height: 92, borderRadius: 12 }} />
+        ))}
+      </div>
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} style={{ display: 'flex', gap: 12, padding: '8px 20px', marginTop: i ? 0 : 30 }}>
+          <div className="sk" style={{ width: 36, height: 36, borderRadius: 6 }} />
+          <div style={{ flex: 1 }}>
+            <div className="sk" style={{ width: '60%', height: 11, borderRadius: 4 }} />
+            <div className="sk" style={{ width: '35%', height: 9, borderRadius: 4, marginTop: 6 }} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const unique = (tracks: Track[]) => tracks.filter((x, i) => tracks.findIndex((y) => y.key === x.key) === i);
+
+function RecentTilesSection() {
+  const t = useT();
+  const push = useUi((s) => s.push);
+  const any = useLibrary((s) => s.recent.length > 0);
+  if (!any) return null;
+  return (
+    <>
+      <SectionHead title={t('recentlyPlayed')} onAll={() => push({ name: 'recent' })} />
+      <RecentTiles title={t('recentlyPlayed')} />
+    </>
+  );
+}
 
 export function Home() {
   const t = useT();
   const push = useUi((s) => s.push);
   const { data, loading, error, reload } = useHome();
+  const desktop = useDesktop();
   const personal = usePersonalPicks();
   const picks = unique(personal.personal ? personal.tracks : (data?.picks ?? []));
-  const chart = picks.length || personal.loading ? [] : (data?.deezer?.length ? data.deezer : data?.youtube ?? []);
 
   return (
-    <div className="screen sonara-page home-page">
-      <HomeOverview picks={picks} chart={chart} loading={loading || personal.loading} error={!!error} reload={reload} />
+    <div className="screen">
+      {desktop ? <WaveHero data={data} /> : <Greeting />}
+      <Featured mixes={data?.mixes ?? []} wave={!desktop} />
+      <section className="section">
+        <RecentTilesSection />
+      </section>
+      {loading && !data && (
+        <>
+          <div className="section-head" style={{ marginTop: 8 }}>
+            <h2>{t('trendingNow')}</h2>
+          </div>
+          <Skeleton />
+        </>
+      )}
+      {error && !data && (
+        <div className="empty">
+          <p>{t('loadingError')}</p>
+          <button className="btn small glass glass-press" onClick={reload}>
+            <span>{t('retry')}</span>
+          </button>
+        </div>
+      )}
       {data && (
         <>
           {data.trending.length > 0 && (
@@ -105,6 +179,21 @@ export function Home() {
                   <MixCard key={p.key} p={p} />
                 ))}
               </div>
+            </section>
+          )}
+          {(picks.length > 0 || personal.loading || personal.personal) && (
+            <section className="section">
+              <SectionHead title={t('picksForYou')} onAll={() => push({ name: 'all', kind: 'picks' })} />
+              {personal.personal && <p className="section-sub">{t('basedOnLikes')}</p>}
+              {personal.loading && !personal.tracks.length ? (
+                <Skeleton rows />
+              ) : picks.length ? (
+                <div className="picks-grid">
+                  <TrackList tracks={picks.slice(0, 8)} context={{ title: t('picksForYou'), id: 'picks' }} />
+                </div>
+              ) : (
+                <p className="section-sub">{navigator.language.toLowerCase().startsWith('ru') ? 'Пока не нашлось достаточно похожих треков. Добавьте ещё любимых исполнителей.' : 'No close matches yet. Like more artists to improve your picks.'}</p>
+              )}
             </section>
           )}
           {!!data.yandex?.length && (

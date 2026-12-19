@@ -40,27 +40,19 @@ const toProfile = (r: ProfileRow, email?: string): Profile => ({
 });
 
 /** Works before the SQL migration has been run: falls back to the sign-up metadata. */
-const userBio = (user?: User | null) => {
-  const bio = user?.user_metadata?.bio;
-  return typeof bio === 'string' ? bio : undefined;
-};
-
 function fromUser(u: User): Profile {
   const m = u.user_metadata ?? {};
   const username = (m.username as string) || (u.email ?? 'user').split('@')[0];
-  return { id: u.id, username, displayName: (m.display_name as string) || username, avatar: (m.avatar as string) || 'preset:0', email: u.email, bio: userBio(u) };
+  return { id: u.id, username, displayName: (m.display_name as string) || username, avatar: (m.avatar as string) || 'preset:0', email: u.email };
 }
 
 async function loadProfile(sb: SupabaseClient, u: User): Promise<Profile> {
   const { data, error } = await sb.from('profiles').select('id, username, display_name, avatar').eq('id', u.id).maybeSingle();
   if (error || !data) return fromUser(u);
-  return { ...toProfile(data as ProfileRow, u.email), bio: userBio(u) };
+  return toProfile(data as ProfileRow, u.email);
 }
 
 const authError = (e: { message?: string; code?: string } | null) => {
-  if (e?.code === 'invalid_credentials') return new Error('invalid_credentials');
-  if (e?.code === 'email_not_confirmed') return new Error('email_not_confirmed');
-  if (e?.code === 'user_already_exists') return new Error('email_taken');
   const m = (e?.message ?? '').toLowerCase();
   if (m.includes('invalid login')) return new Error('invalid_credentials');
   if (m.includes('not confirmed')) return new Error('email_not_confirmed');
@@ -79,14 +71,14 @@ export function remoteProvider(sb: SupabaseClient): AccountProvider {
     },
 
     async signIn(email, password) {
-      const { data, error } = await sb.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+      const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
       if (error || !data.user) throw authError(error);
       return loadProfile(sb, data.user);
     },
 
     async signUp({ email, password, username, displayName, avatar }) {
       const { data, error } = await sb.auth.signUp({
-        email: email.trim().toLowerCase(),
+        email: email.trim(),
         password,
         options: {
           data: { username, display_name: displayName || username, avatar },
@@ -99,7 +91,7 @@ export function remoteProvider(sb: SupabaseClient): AccountProvider {
     },
 
     async resendConfirmation(email) {
-      const { error } = await sb.auth.resend({ type: 'signup', email: email.trim().toLowerCase() });
+      const { error } = await sb.auth.resend({ type: 'signup', email: email.trim() });
       if (error) throw authError(error);
     },
 
@@ -112,26 +104,15 @@ export function remoteProvider(sb: SupabaseClient): AccountProvider {
       if (patch.username !== undefined) row.username = patch.username;
       if (patch.displayName !== undefined) row.display_name = patch.displayName;
       if (patch.avatar !== undefined) row.avatar = patch.avatar;
-      const fields = 'id, username, display_name, avatar';
-      const profileQuery = Object.keys(row).length
-        ? sb.from('profiles').update(row).eq('id', id).select(fields).single()
-        : sb.from('profiles').select(fields).eq('id', id).single();
-      const { data, error } = await profileQuery;
+      const { data, error } = await sb.from('profiles').update(row).eq('id', id).select('id, username, display_name, avatar').single();
       if (error) {
         if (error.code === '23505') throw new Error('username_taken');
         throw new Error(error.message);
       }
-      const { data: auth, error: authError } = await sb.auth.updateUser({
-        data: {
-          username: data.username,
-          display_name: data.display_name,
-          avatar: data.avatar,
-          ...(patch.bio !== undefined && { bio: patch.bio }),
-        },
-      });
-      if (authError && patch.bio !== undefined) throw new Error(authError.message);
-      const user = auth.user ?? (await sb.auth.getUser()).data.user;
-      return { ...toProfile(data as ProfileRow, user?.email), bio: userBio(user) };
+      // Mirror into auth metadata so the profile survives even without the table.
+      await sb.auth.updateUser({ data: { username: data.username, display_name: data.display_name, avatar: data.avatar } });
+      const { data: u } = await sb.auth.getUser();
+      return toProfile(data as ProfileRow, u.user?.email);
     },
 
     async usernameAvailable(username, selfId) {

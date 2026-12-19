@@ -76,7 +76,7 @@ async function assertLayout(page, device, screen) {
     const overflow = [...document.querySelectorAll('.screen')]
       .filter((s) => getComputedStyle(s.parentElement).display !== 'none')
       .some((s) => s.scrollWidth > s.clientWidth + 1);
-    const small = [...document.querySelectorAll('.bottom-navigation .nav-item, .mini-open, .ctl, .glass-icon')]
+    const small = [...document.querySelectorAll('.tab, .mini-btn, .ctl, .glass-icon')]
       .filter((el) => el.offsetParent)
       .map((el) => el.getBoundingClientRect())
       .filter((b) => b.width && (b.width < 36 || b.height < 36)).length;
@@ -85,19 +85,18 @@ async function assertLayout(page, device, screen) {
       vh,
       docOverflow: document.documentElement.scrollWidth > vw + 1,
       overflow,
-      tabbar: rect('.bottom-navigation'),
-      mini: rect('.mini-player'),
-      card: rect('.pl-stage'),
-      foot: rect('.pl-bar'),
+      tabbar: rect('.tabbar'),
+      mini: rect('.mini'),
+      card: rect('.player-card'),
+      foot: rect('.player-foot'),
       small,
     };
   });
   check(device, screen, !r.docOverflow && !r.overflow, 'no horizontal overflow');
   if (screen !== 'player') {
-    check(device, screen, !!r.tabbar && r.tabbar.bottom < r.vh && r.tabbar.top > r.vh * 0.75 && r.tabbar.left > 0 && Math.abs(r.tabbar.left + r.tabbar.right - r.vw) <= 1, 'floating tab bar is centered and fully visible');
+    check(device, screen, !!r.tabbar && r.tabbar.bottom <= r.vh && r.tabbar.top > r.vh * 0.75, 'tab bar fully visible at the bottom');
     if (r.mini && r.tabbar) check(device, screen, r.mini.bottom <= r.tabbar.top + 1, 'mini player sits above the tab bar');
   } else {
-    check(device, screen, await page.locator('.fullplayer').evaluate((player) => Number(getComputedStyle(player).zIndex)) > await page.locator('.bottom-dock').evaluate((dock) => Number(getComputedStyle(dock).zIndex)), 'player covers the navigation');
     check(device, screen, !!r.card && r.card.left >= 0 && r.card.right <= r.vw, 'player card within width');
     check(device, screen, !!r.foot && r.foot.bottom <= r.vh, 'player controls within height');
   }
@@ -126,7 +125,7 @@ async function run() {
     const shot = (name) => page.screenshot({ path: `${dir}/${name}.png` });
 
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await page.waitForSelector('.bottom-navigation', { timeout: 15000 });
+    await page.waitForSelector('.tabbar', { timeout: 15000 });
     // Wait for real data (cold start can take a few seconds), then let animations settle.
     await page.waitForSelector('.track-row', { timeout: 20000 }).catch(() => {});
     await page.waitForTimeout(1200);
@@ -134,13 +133,13 @@ async function run() {
     await shot('home');
 
     // Start a track so the mini player and the full player can be checked.
-    const row = page.locator('.track-row:visible').first();
+    const row = page.locator('.track-row').first();
     if (await row.count()) {
       await row.click();
       await page.waitForTimeout(1500);
       await assertLayout(page, d.name, 'home+mini');
       await shot('home-mini');
-      await page.locator('.mini-open').click();
+      await page.locator('.mini').click();
       await page.waitForTimeout(1200);
       await assertLayout(page, d.name, 'player');
       await shot('player');
@@ -149,14 +148,14 @@ async function run() {
     } else check(d.name, 'home', false, 'no tracks loaded (network?)');
 
     for (const [i, name] of ['search', 'likes', 'profile'].entries()) {
-      await page.locator('.bottom-navigation .nav-item').nth(i + 1).click();
+      await page.locator('.tab').nth(i + 1).click();
       await page.waitForTimeout(900);
       await assertLayout(page, d.name, name);
       await shot(name);
     }
 
     // Auth sheet must fit the screen.
-    const signIn = page.locator('.profile-buttons .filter-chip').first();
+    const signIn = page.locator('.signin-actions .btn.primary');
     if (await signIn.count()) {
       await signIn.click();
       await page.waitForTimeout(900);

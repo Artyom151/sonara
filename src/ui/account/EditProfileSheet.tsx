@@ -1,11 +1,11 @@
 import { motion } from 'motion/react';
-import { useId, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useAccount } from '../../account/store';
 import { normalizeUsername } from '../../account/types';
 import { Avatar, AVATAR_PRESETS, presetIndex } from '../components/Avatar';
 import { Field, Sheet } from '../components/controls';
 import { toast } from '../components/Toast';
-import { useLang, useT, type StrKey } from '../i18n';
+import { useT, type StrKey } from '../i18n';
 import { IconCamera, IconCheck, IconPlus } from '../icons';
 import { UsernameHint, useUsernameCheck } from './AuthSheet';
 
@@ -13,14 +13,11 @@ const SAVE_ERRORS: Record<string, StrKey> = { username_taken: 'errUsernameTaken'
 
 export function EditProfileSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
-  const ru = useLang() === 'ru';
-  const bioId = useId();
   const profile = useAccount((s) => s.profile)!;
   const update = useAccount((s) => s.update);
   const uploadAvatar = useAccount((s) => s.uploadAvatar);
   const [avatar, setAvatar] = useState(profile.avatar);
   const [displayName, setDisplayName] = useState(profile.displayName);
-  const [bio, setBio] = useState(profile.bio ?? '');
   const [username, setUsername] = useState(profile.username);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -32,7 +29,7 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
     if (check === 'taken' || check === 'invalid') return;
     setBusy(true);
     try {
-      await update({ avatar, displayName: displayName.trim() || username, username, ...(bio.trim() !== (profile.bio ?? '') && { bio }) });
+      await update({ avatar, displayName: displayName.trim() || username, username });
       toast(t('saved'));
       onClose();
     } catch (e) {
@@ -110,9 +107,6 @@ export function EditProfileSheet({ onClose }: { onClose: () => void }) {
           <Field value={username} onChange={(e) => setUsername(normalizeUsername(e.target.value))} autoCapitalize="none" />
         </div>
         <UsernameHint state={check} />
-        <label className="edit-label" htmlFor={bioId}>{ru ? 'О себе' : 'Bio'}</label>
-        <textarea id={bioId} className="profile-bio-input" rows={3} maxLength={160} value={bio} onChange={(e) => setBio(e.target.value)} />
-
 
         <button className="btn primary edit-save" onClick={save} disabled={busy || check === 'taken' || check === 'invalid' || check === 'checking'}>
           {busy ? <span className="spinner dark" /> : <span>{t('save')}</span>}

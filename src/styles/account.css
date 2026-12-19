@@ -17,7 +17,7 @@
   place-items: center;
   margin: 6px auto 12px;
 }
-.auth-logo .sonara-logo {
+.auth-logo svg {
   border-radius: 18px;
   box-shadow: 0 0 0 0.5px rgb(var(--fg-rgb) / 0.12);
 }

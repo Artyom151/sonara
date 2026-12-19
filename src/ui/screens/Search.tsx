@@ -1,110 +1,202 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../../core';
-import type { Playlist, SearchResult, Source } from '../../core/types';
+import type { SearchResult, Source, Track } from '../../core/types';
+import { usePlayer } from '../../store/player';
 import { useLibrary } from '../../store/library';
 import { useUi } from '../../store/ui';
 import { Art, Segmented } from '../components/controls';
 import { TrackList } from '../components/TrackRow';
-import { useT, useLang } from '../i18n';
-import { IconClose, IconSearch } from '../icons';
+import { useT } from '../i18n';
+import { IconClose, IconPlay, IconSearch } from '../icons';
 import { SOURCE_ORDER, SOURCES, SourceIcon } from '../sources';
 import { useHome } from './Home';
-import { LibraryRow } from './Likes';
 
 const YT_PLAYLIST = /[?&]list=([\w-]+)/;
 const SC_URL = /soundcloud\.com\/[^/]+\/sets\/|soundcloud\.com\/discover\/sets\//;
 
+/** The best match as a big card: cover, title, artist and a play button. */
+function TopResult({ track }: { track: Track }) {
+  const t = useT();
+  return (
+    <section className="section">
+      <div className="section-head">
+        <h2>{t('topResult')}</h2>
+      </div>
+      <button className="top-result" onClick={() => usePlayer.getState().playQueue([track], 0, { title: track.title })}>
+        <span className="top-result-cover">
+          <Art src={track.artworkLarge ?? track.artwork} seed={track.key} />
+        </span>
+        <span className="top-result-text">
+          <b>{track.title}</b>
+          <small>{track.artist}</small>
+        </span>
+        <span className="top-result-play">
+          <IconPlay size={18} />
+        </span>
+      </button>
+    </section>
+  );
+}
+
 export function Search() {
-  const ru = useLang() === 'ru';
   const t = useT();
   const [q, setQ] = useState('');
   const [source, setSource] = useState<'all' | Source>('all');
   const [result, setResult] = useState<SearchResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [attempt, retry] = useState(0);
   const recent = useLibrary((s) => s.recentSearches);
   const push = useUi((s) => s.push);
   const home = useHome();
-  const query = q.trim();
-  const playlist = (p: Playlist) => {
-    if (p.source !== 'local') push({ name: 'playlist', source: p.source, id: p.id, title: p.title, artwork: p.artwork, preview: p });
-  };
+  const seq = useRef(0);
 
   useEffect(() => {
-    setResult(null);
+    const query = q.trim();
+    if (!query) return setResult(null);
+    const ytList = query.match(YT_PLAYLIST);
+    if (ytList) {
+      push({ name: 'playlist', source: 'youtube', id: ytList[1], title: 'YouTube' });
+      setQ('');
+      return;
+    }
+    if (SC_URL.test(query)) return;
+    const id = ++seq.current;
+    setLoading(true);
     setError(null);
-    setLoading(!!query);
-    if (!query) return;
-    let active = true;
-    const timer = window.setTimeout(async () => {
-      try {
-        const videoList = query.match(YT_PLAYLIST);
-        if (videoList || SC_URL.test(query)) {
-          const p = videoList ? await api.playlist('youtube', videoList[1]) : await api.importLink(query);
-          if (active) setResult({ tracks: [], playlists: [p] });
-        } else {
-          const response = await api.search(query, source);
-          if (response.catalogError) throw new Error(response.catalogError);
-          if (active) setResult(response);
-        }
-      } catch (e) {
-        if (active) setError(e instanceof Error && /TOKEN/.test(e.message) ? t('sourceNeedsToken') : t('loadingError'));
-      } finally {
-        if (active) setLoading(false);
-      }
+    const timer = setTimeout(() => {
+      api
+        .search(query, source)
+        .then((r) => id === seq.current && setResult(r))
+        .catch((e: Error) => {
+          if (id !== seq.current) return;
+          setResult({ tracks: [], playlists: [] });
+          // Yandex Music / VK without a token in .env.
+          if (/TOKEN/.test(e.message)) setError(t('sourceNeedsToken'));
+        })
+        .finally(() => id === seq.current && setLoading(false));
     }, 350);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [query, source, attempt, ru]);
+    return () => clearTimeout(timer);
+  }, [q, source]);
 
-  const commit = () => { if (query) useLibrary.getState().pushSearch(query); };
-  const trending = home.data?.picks.length ? home.data.picks : [...(home.data?.deezer ?? []), ...(home.data?.youtube ?? [])];
-  const genres = ru ? [['Рэп', 'Rap'], ['Хип-хоп', 'Hip-hop'], ['Электроника', 'Electronic']] : [['Rap', 'Rap'], ['Hip-hop', 'Hip-hop'], ['Electronic', 'Electronic']];
-  const releaseRows = (items: Playlist[], title: string) => items.length > 0 && <section>
-    <h2>{title}</h2>
-    {items.map((p) => <LibraryRow key={p.key} title={p.title} sub={p.subtitle} art={<Art src={p.artwork} seed={p.key} />} onClick={() => playlist(p)} />)}
-  </section>;
+  const commit = () => q.trim() && useLibrary.getState().pushSearch(q.trim());
+
   return (
-    <div className="screen sonara-page catalog-search">
-      <h1>{t('search')}</h1>
-      <form className="catalog-field" role="search" onSubmit={(event) => {
-        event.preventDefault();
-        commit();
-        document.getElementById('catalog-search')?.blur();
-      }}>
-        <IconSearch size={19} />
-        <input id="catalog-search" aria-label={t('search')} value={q} placeholder={ru ? 'Треки, артисты, альбомы' : 'Tracks, artists, albums'} onChange={(e) => setQ(e.target.value)} enterKeyHint="search" />
-        {q && <button className="icon-button" type="button" onClick={() => setQ('')} aria-label={t('clear')}><IconClose size={16} /></button>}
-      </form>
-      {query ? <>
-        <Segmented value={source} onChange={setSource} className="catalog-sources" options={[
-          { value: 'all', label: t('all') },
-          ...SOURCE_ORDER.map((id) => ({ value: id, title: SOURCES[id].name, label: <SourceIcon source={id} size={19} /> })),
-        ]} />
-        {loading && <div className="loading-rows" aria-busy="true"><i /><i /><i /></div>}
-        {error && <div className="page-state" role="alert"><p>{error}</p><button className="filter-chip" onClick={() => retry(attempt + 1)}>{t('retry')}</button></div>}
-        {result && <div className="catalog-results" onClick={commit}>
-          {!!result.tracks.length && <section><h2>{t('songs')}</h2><TrackList tracks={result.tracks} context={{ title: query }} meta="duration" /></section>}
-          {!!result.artists?.length && <section><h2>{ru ? 'Артисты' : 'Artists'}</h2>
-            {result.artists.map((artist) => <LibraryRow key={artist.id} title={artist.name} art={<Art src={artist.picture} seed={artist.id} />} onClick={() => push({ name: 'artist', artistName: artist.name, id: artist.id, source: artist.source })} />)}
-          </section>}
-          {releaseRows(result.albums ?? [], ru ? 'Альбомы' : 'Albums')}
-          {releaseRows(result.playlists, t('playlists'))}
-          {!(result.tracks.length || result.playlists.length || result.albums?.length || result.artists?.length) && <p className="page-state">{t('noResults')}</p>}
-        </div>}
-      </> : <>
-        <section>
-          <h2>{ru ? 'Актуальное' : 'Trending'}</h2>
-          {trending.length ? <TrackList tracks={trending.slice(0, 4)} context={{ title: t('trendingNow') }} /> : home.loading ? (
-            <div className="loading-rows" aria-busy="true"><i /><i /><i /><i /></div>
-          ) : <p className="page-state">{home.error ? t('loadingError') : t('noResults')}</p>}
-        </section>
-        <section><h2>{ru ? 'Жанры' : 'Genres'}</h2><div className="filter-list">{genres.map(([label, genre]) => <button key={genre} className="filter-chip" onClick={() => setQ(genre)}>{label}</button>)}</div></section>
-        {!!recent.length && <section>
-          <header className="content-heading"><h2>{t('recentSearches')}</h2><button onClick={() => useLibrary.getState().clearSearches()}>{t('clear')}</button></header>
-          <div className="filter-list">{recent.map((term) => <button className="filter-chip" key={term} onClick={() => setQ(term)}>{term}</button>)}</div>
-        </section>}
-      </>}
+    <div className="screen search-screen">
+      <div className="search-head">
+        <h1 className="screen-title">{t('search')}</h1>
+        <div className="search-bar">
+          <IconSearch size={18} />
+          <input
+            value={q}
+            placeholder={t('searchPlaceholder')}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && (commit(), (e.target as HTMLInputElement).blur())}
+            enterKeyHint="search"
+          />
+          {q && (
+            <button onClick={() => setQ('')} aria-label={t('clear')}>
+              <IconClose size={16} style={{ opacity: 0.6 }} />
+            </button>
+          )}
+        </div>
+        <Segmented
+          value={source}
+          onChange={setSource}
+          className="source-seg"
+          options={[
+            { value: 'all', label: t('all') },
+            ...SOURCE_ORDER.map((s) => {
+              const { name, Icon } = SOURCES[s];
+              // Phones show the logo only (CSS hides .seg-text); the name stays as the accessible label.
+              return { value: s, title: name, label: (<><Icon size={16} /><span className="seg-text">{name}</span></>) };
+            }),
+          ]}
+        />
+      </div>
+
+      <div className="search-body">
+      {!q.trim() && (
+        <>
+          {recent.length > 0 && (
+            <section className="section">
+              <div className="section-head">
+                <h2>{t('recentSearches')}</h2>
+                <button className="see-all" onClick={() => useLibrary.getState().clearSearches()}>
+                  {t('clear')}
+                </button>
+              </div>
+              <div className="search-chips">
+                {recent.map((r) => (
+                  <button key={r} className="chip" onClick={() => setQ(r)}>
+                    {r}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          <section className="section">
+            <div className="section-head">
+              <h2>{t('browseGenres')}</h2>
+            </div>
+            <div className="genre-grid">
+              {home.data?.trending.map((g, i) => (
+                <button
+                  key={g.urn}
+                  className="genre-card"
+                  style={{ background: `linear-gradient(135deg, hsl(${(i * 47) % 360} 60% 42%), hsl(${(i * 47 + 40) % 360} 60% 28%))` }}
+                  onClick={() => push({ name: 'genre', urn: g.urn, title: g.title, artwork: g.artwork })}
+                >
+                  {g.title}
+                  {g.artwork && <img src={g.artwork} alt="" loading="lazy" />}
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      {q.trim() && loading && !result && (
+        <div className="empty">
+          <span className="spinner" />
+        </div>
+      )}
+      {q.trim() && result && (
+        <div className={`search-results ${loading ? 'busy' : ''}`} onClick={commit}>
+          {result.tracks[0] && <TopResult track={result.tracks[0]} />}
+          {result.playlists.length > 0 && (
+            <section className="section">
+              <div className="section-head">
+                <h2>{t('playlists')}</h2>
+              </div>
+              <div className="search-playlists">
+                {result.playlists.map((p) => (
+                  <button
+                    key={p.key}
+                    className="search-playlist"
+                    onClick={() => p.source !== 'local' && push({ name: 'playlist', source: p.source, id: p.id, title: p.title, artwork: p.artwork, preview: p })}
+                  >
+                    <span className="search-playlist-cover">
+                      <Art src={p.artwork} seed={p.key} />
+                    </span>
+                    <b>{p.title}</b>
+                    <small>
+                      <SourceIcon source={p.source} />
+                      {p.subtitle}
+                    </small>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+          <section className="section">
+            <div className="section-head">
+              <h2>{t('songs')}</h2>
+            </div>
+            {result.tracks.length ? <TrackList tracks={result.tracks} context={{ title: q.trim() }} meta="duration" /> : <div className="empty">{error ?? t('noResults')}</div>}
+          </section>
+        </div>
+      )}
+      </div>
     </div>
   );
 }

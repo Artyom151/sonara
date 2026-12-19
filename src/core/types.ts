@@ -68,9 +68,6 @@ export interface HomeData {
 export interface SearchResult {
   tracks: Track[];
   playlists: Playlist[];
-  albums?: Playlist[];
-  catalogError?: string;
-  artists?: (ArtistRef & { picture?: string })[];
 }
 
 export interface StreamInfo {

@@ -10,7 +10,7 @@ export type Route =
   | { name: 'liked' }
   | { name: 'downloads' }
   | { name: 'recent' }
-  | { name: 'settings'; section?: 'playback' | 'appearance' | 'equalizer' }
+  | { name: 'settings' }
   | { name: 'wave' }
   | { name: 'daylist' }
   | { name: 'stats' }
@@ -24,8 +24,6 @@ export type Modal =
   | { type: 'queue' }
   | { type: 'artists'; track: Track; names: string[]; anchor?: DOMRect }
   | { type: 'lyrics' }
-  | { type: 'equalizer' }
-  | { type: 'notifications' }
   | { type: 'import' }
   | { type: 'auth'; tab?: 'signIn' | 'signUp' }
   | { type: 'editProfile' }
@@ -36,7 +34,6 @@ export type Modal =
   | { type: 'confirm'; title: string; message?: string; action: string; destructive?: boolean; onConfirm: () => void };
 
 interface UiState {
-  libraryTab: 'albums' | 'playlists' | 'artists';
   tab: Tab;
   stacks: Record<Tab, Route[]>;
   modals: Modal[];
@@ -50,7 +47,6 @@ interface UiState {
 }
 
 export const useUi = create<UiState>((set, get) => ({
-  libraryTab: 'playlists',
   tab: 'home',
   stacks: { home: [], search: [], likes: [], profile: [] },
   modals: [],

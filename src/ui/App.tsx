@@ -1,5 +1,5 @@
 import { App as CapApp } from '@capacitor/app';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
 import { isCapacitor } from '../platform';
 import { usePlayer } from '../store/player';
@@ -42,7 +42,7 @@ const ROOTS: Record<Tab, () => React.ReactNode> = {
 function RouteScreen({ r }: { r: Route }) {
   switch (r.name) {
     case 'settings':
-      return <Settings section={r.section} />;
+      return <Settings />;
     case 'wave':
       return <WaveScreen />;
     case 'daylist':
@@ -70,7 +70,7 @@ function TabStack({ tab }: { tab: Tab }) {
             initial={{ x: '100%' }}
             animate={{ x: r === top ? 0 : '-25%' }}
             exit={{ x: '100%' }}
-            transition={{ duration: 0.18 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 40 }}
           >
             <RouteScreen r={r} />
           </motion.div>
@@ -84,7 +84,7 @@ export function App() {
   const desktop = useDesktop();
   const showSplash = useSettings((s) => s.showSplash);
   const island = useSettings((s) => s.islandPlayer);
-  const [playerOpen, setPlayerOpen] = useState(true);
+  const railSide = useSettings((s) => s.railSide);
   useEffect(() => {
     document.documentElement.dataset.island = island ? (desktop ? 'desk' : '1') : '0';
   }, [island, desktop]);
@@ -103,9 +103,9 @@ export function App() {
       return useUi.getState().back();
     };
     const onKey = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (e.key === 'Escape' && !e.defaultPrevented) back();
-      if (e.code === 'Space' && !e.defaultPrevented && !target.closest('input, textarea, select, button, [role=button], [contenteditable=true]')) {
+      const tag = (e.target as HTMLElement).tagName;
+      if (e.key === 'Escape') back();
+      if (e.code === 'Space' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
         e.preventDefault();
         import('../player/engine').then((m) => m.togglePlay());
       }
@@ -119,25 +119,24 @@ export function App() {
   }, []);
 
   return (
-    <MotionConfig reducedMotion="user">
     <div
-      className={`app sonara-shell ${desktop ? 'desk' : ''} ${desktop && playerOpen ? 'with-player' : ''} ${isTauri && isMac ? 'mac' : ''}`}
+      className={`app ${desktop ? `desk rail-${railSide}` : ''} ${desktop && island ? 'island-mode' : ''} ${isTauri && isMac ? 'mac' : ''}`}
       onPointerDownCapture={(event) => {
         const target = event.target as HTMLElement;
         if (target.closest('button,[role="button"],[role="switch"],[role="slider"],.seg')) haptic('tap');
       }}
     >
       <ThemeController />
-      {desktop && <TitleBar playerOpen={playerOpen} togglePlayer={() => setPlayerOpen((open) => !open)} />}
+      {desktop && <TitleBar />}
       {desktop && <Rail />}
       <main className="main">
         {(['home', 'search', 'likes', 'profile'] as Tab[]).map((t) => (
           <TabStack key={t} tab={t} />
         ))}
+        {!desktop && <Dock />}
         {!desktop && island && <IslandPlayer />}
       </main>
-      {!desktop && <Dock showMini={!island} />}
-      {desktop && playerOpen && <PlayerBar />}
+      {desktop && !island && <PlayerBar />}
       {desktop && island && <IslandPlayer desktop />}
       <Player />
       <Modals />
@@ -147,6 +146,5 @@ export function App() {
       <Handoff />
       <AnimatePresence>{splash && <Splash key="splash" onDone={done} />}</AnimatePresence>
     </div>
-    </MotionConfig>
   );
 }

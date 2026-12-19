@@ -150,10 +150,7 @@ function UpdateCells() {
   );
 }
 
-export function Settings({ section }: {section?: 'playback' | 'appearance' | 'equalizer'}) {
-  useEffect(() => {
-    if (section) document.getElementById('settings-'+section)?.scrollIntoView();
-  }, [section]);
+export function Settings() {
   const t = useT();
   const s = useSettings();
   const pop = useUi((x) => x.pop);
@@ -184,7 +181,7 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
         <div style={{ width: 44 }} />
       </div>
 
-      <div id="settings-appearance" className="group-label">{t('appearance')}</div>
+      <div className="group-label">{t('appearance')}</div>
       <div className="group">
         <Cell noicon label={t('theme')}>
           <Select
@@ -255,11 +252,11 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
       </div>
       <div className="group-foot">{t('youtubeKeyHint')}</div>
 
-      <div id="settings-equalizer"><EqPanel /></div>
+      <EqPanel />
 
       {bypassSupported && <BypassSettings />}
 
-      <div id="settings-playback" className="group-label">{t('playback')}</div>
+      <div className="group-label">{t('playback')}</div>
       <div className="group">
         <Cell icon={<IconMusic size={17} />} color="#0a84ff" label={t('autoplay')}>
           <Toggle checked={s.autoplay} onChange={(v) => s.set({ autoplay: v })} />
