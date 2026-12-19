@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { setVolume, togglePlay } from '../../player/engine';
 import { useLibrary } from '../../store/library';
 import { usePlayer } from '../../store/player';
@@ -8,6 +8,7 @@ import { useUi } from '../../store/ui';
 import { useT } from '../i18n';
 import {
   IconBackward,
+  IconChevronDown,
   IconForward,
   IconHeart,
   IconPause,
@@ -26,20 +27,10 @@ import { useAudioDevice, type AudioDevice } from '../../platform/audioDevices';
 import { BatteryRing, HeadphoneArt } from './HeadphoneArt';
 import { IslandChips, IslandNoticeView } from './IslandNotice';
 import { useIslandNotice } from '../../store/islandNotice';
-import { EqBars } from './TrackRow';
 import { RepeatControl } from './RepeatControl';
 
 const spring = { type: 'spring', stiffness: 420, damping: 32, mass: 0.9 } as const;
 
-/**
- * Now playing as a Dynamic Island-style pill at the top (Settings → Island player).
- * Phone layout: replaces the mini player above the tab bar.
- * Desktop layout: sits in the title bar and replaces the bottom player bar.
- * Tap: expands into a live-activity card with controls; tap the art/title: full player.
- * Collapses by itself after a few idle seconds (desktop: while the pointer is outside).
- * A new release takes the island for a few seconds (tap: Download / Later), then the track returns.
- * Headphones connecting take it for 4.5 s: picture, name and battery ring (platform/audioDevices.ts).
- */
 export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
   const t = useT();
   const track = usePlayer((s) => s.queue[s.index]);
@@ -47,17 +38,7 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
   const loading = usePlayer((s) => s.loading);
   const expanded = usePlayer((s) => s.expanded);
   const [open, setOpen] = useState(false);
-  const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hover = useRef(false);
-
-  const touch = () => {
-    if (idle.current) clearTimeout(idle.current);
-    idle.current = setTimeout(() => !hover.current && setOpen(false), desktop ? 2500 : 6000);
-  };
-  useEffect(() => () => void (idle.current && clearTimeout(idle.current)), []);
-  useEffect(() => {
-    if (open) touch();
-  }, [open]);
+  const liked = useLibrary((s) => !!track && s.likes.some((item) => item.key === track.key));
 
   // Update: shown until tapped away, or for 10 s when ignored (then only in Settings this session).
   const update = usePendingUpdate();
@@ -86,7 +67,7 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
   if (!mode) return null;
 
   const openPlayer = () => (setOpen(false), usePlayer.getState().setExpanded(true));
-  const radius = mode === 'device' ? (desktop ? 26 : 32) : open && mode !== 'notice' ? (desktop ? 28 : 34) : desktop ? 17 : 22;
+  const radius = mode === 'player' && !desktop ? (open ? 24 : 20) : mode === 'device' ? (desktop ? 26 : 32) : open && mode !== 'notice' ? (desktop ? 28 : 34) : desktop ? 17 : 22;
   const closeUpdate = () => (setOpen(false), update && setSeen(update.version));
 
   return (
@@ -116,9 +97,6 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
               if (!open) setOpen(true);
           }
         }}
-        onPointerDown={mode === 'player' ? touch : undefined}
-        onPointerEnter={() => mode === 'player' && ((hover.current = true), idle.current && clearTimeout(idle.current))}
-        onPointerLeave={() => mode === 'player' && ((hover.current = false), open && touch())}
       >
         {mode === 'device' && device ? (
           <IslandDevice key={`device-${device.at}`} device={device} desktop={desktop} />
@@ -130,12 +108,23 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
           <>
           {!open ? (
             <motion.div key="compact" className="island-compact" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-              <motion.div className="island-art small">
-                <Art src={track.artwork} seed={track.key} />
-              </motion.div>
-              <Marquee className="island-line" text={`${track.title} · ${track.artist}`} />
+              <button className="island-track-trigger" aria-expanded={false} onClick={(event) => {
+                event.stopPropagation();
+                setOpen(true);
+              }}>
+                <span className="island-art small"><Art src={track.artwork} seed={track.key} /></span>
+                <span className="island-meta">
+                  <span className="island-title">{track.title}</span>
+                  <span className="island-artist">{track.artist}</span>
+                </span>
+              </button>
               <IslandChips />
-              <EqBars paused={!playing} />
+              <button className="island-quick-play" aria-label={playing ? t('pause') : t('play')} onClick={(event) => {
+                event.stopPropagation();
+                togglePlay();
+              }}>
+                {loading && playing ? <span className="spinner" /> : playing ? <IconPause size={18} /> : <IconPlay size={18} />}
+              </button>
             </motion.div>
           ) : (
             <motion.div key="expanded" className="island-expanded" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.08 } }}>
@@ -143,30 +132,43 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
                 <Art src={track.artworkLarge ?? track.artwork} seed={track.key} />
               </div>
               <div className="island-head">
-                <motion.div className="island-art" onClick={openPlayer}>
-                  <Art src={track.artwork} seed={track.key} />
-                </motion.div>
-                <div className="island-meta" onClick={openPlayer}>
-                  <Marquee className="island-title" text={track.title} />
-                  <div className="island-artist">{track.artist}</div>
-                </div>
-                {desktop ? <IslandExtras /> : <EqBars paused={!playing} />}
+                <button className="island-track-trigger" onClick={openPlayer}>
+                  <span className="island-art"><Art src={track.artwork} seed={track.key} /></span>
+                  <span className="island-meta">
+                    <Marquee className="island-title" text={track.title} />
+                    <span className="island-artist">{track.artist}</span>
+                  </span>
+                </button>
+                <button className="island-collapse" aria-label={t('close')} onClick={(event) => {
+                  event.stopPropagation();
+                  setOpen(false);
+                }}><IconChevronDown size={20} /></button>
               </div>
               <Scrubber />
               <div className="island-controls">
-                {desktop && <ShuffleButton />}
-                <button aria-label={t('previous')} onClick={() => (touch(), usePlayer.getState().prev())}>
+                {desktop ? <ShuffleButton /> : (
+                  <button aria-label={t('like')} aria-pressed={liked} onClick={() => useLibrary.getState().toggleLike(track)}>
+                    <IconHeart size={20} filled={liked} />
+                  </button>
+                )}
+                <button aria-label={t('previous')} onClick={() => usePlayer.getState().prev()}>
                   <IconBackward size={26} />
                 </button>
-                <button className="island-play" aria-label={playing ? t('pause') : t('play')} onClick={() => (touch(), togglePlay())}>
+                <button className="island-play" aria-label={playing ? t('pause') : t('play')} onClick={togglePlay}>
                   {loading && playing ? <span className="spinner" /> : playing ? <IconPause size={26} /> : <IconPlay size={26} />}
                 </button>
-                <button aria-label={t('nextTrack')} onClick={() => (touch(), usePlayer.getState().next())}>
+                <button aria-label={t('nextTrack')} onClick={() => usePlayer.getState().next()}>
                   <IconForward size={26} />
                 </button>
-                {desktop && <RepeatButton />}
+                {desktop ? <RepeatButton /> : (
+                  <button aria-label={t('queue')} onClick={(event) => {
+                    event.stopPropagation();
+                    setOpen(false);
+                    useUi.getState().open({ type: 'queue' });
+                  }}><IconQueue size={20} /></button>
+                )}
               </div>
-              {desktop && <IslandVolume />}
+              {desktop && <div className="island-bottom"><IslandExtras /><IslandVolume /></div>}
             </motion.div>
           )}
           </>

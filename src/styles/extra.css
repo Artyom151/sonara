@@ -1219,3 +1219,81 @@ button.link:hover {
   object-fit: cover;
   border-radius: 50%;
 }
+
+.island.is-player {
+  background: #222326;
+  box-shadow: inset 0 1px 0 #ffffff17, 0 12px 30px #0007;
+}
+.island.is-player:not(.desk) {
+  width: min(calc(100vw - 28px), 350px);
+  max-width: none;
+  min-width: 0;
+  height: 56px;
+}
+.island.is-player:not(.desk).open {
+  height: 182px;
+}
+.island.is-player .island-compact {
+  height: 100%;
+  padding: 0 8px;
+  position: absolute;
+  inset: 0;
+  gap: 6px;
+}
+.island-track-trigger {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.island-track-trigger .island-meta > span {
+  display: block;
+}
+.island-track-trigger .island-title {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.island.is-player:not(.desk) .island-art.small {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+}
+.island.is-player .island-compact .island-title { font-size: 13px; }
+.island.is-player .island-compact .island-artist { font-size: 11px; }
+.island-quick-play, .island-collapse {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  width: 40px;
+  height: 40px;
+}
+.island-quick-play { background: #fff; color: #141518; }
+.island.desk .island-quick-play { width: 26px; height: 26px; }
+.island.desk .island-compact .island-artist { display: none; }
+.island.desk.is-player:not(.open) { width: min(300px, 42vw); min-width: 0; }
+.island-collapse { background: #ffffff0f; }
+.island.is-player .island-backdrop::after {
+  background: linear-gradient(160deg, #21222695, #212226 85%);
+}
+.island.is-player .island-controls {
+  justify-content: space-between;
+  gap: 0;
+}
+.island.is-player .island-play,
+.island.is-player .island-play:active { background: #fff; color: #141518; }
+.island.desk.is-player.open { height: 260px; }
+.island-bottom { display: flex; align-items: center; gap: 12px; }
+.island-bottom .island-volume { flex: 1; min-width: 0; }
+
+@media (max-width: 767px) {
+  :root[data-island='1'] .app:not(.desk) .screen { padding-top: calc(var(--sat) + 72px); }
+  :root[data-island='1'] .app:not(.desk) .nav-bar {
+    top: calc(-1 * var(--sat) - 72px);
+    margin-top: calc(-1 * var(--sat) - 72px);
+    padding-top: calc(var(--sat) + 68px);
+  }
+}
