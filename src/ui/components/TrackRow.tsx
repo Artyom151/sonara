@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useOffline } from '../../player/offline';
 import { SourceIcon } from '../sources';
 import type { Track } from '../../core/types';
@@ -7,6 +8,7 @@ import { useUi } from '../../store/ui';
 import { compact, fmtTime } from '../i18n';
 import { IconMore, IconDownload } from '../icons';
 import { Art } from './controls';
+import { haptic } from '../haptics';
 
 export function EqBars({ paused }: { paused?: boolean }) {
   return (
@@ -50,6 +52,24 @@ export function TrackRow({
   const disliked = useLibrary((s) => s.dislikes.includes(track.key));
   const open = useUi((s) => s.open);
   const isCurrent = current === track.key;
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const held = useRef(false);
+  const start = useRef<{ id: number; x: number; y: number } | null>(null);
+  const cancelHold = () => {
+    if (holdTimer.current !== null) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    start.current = null;
+  };
+
+  useEffect(() => cancelHold, []);
+  const openHeld = () => {
+    const alreadyOpened = held.current;
+    cancelHold();
+    if (alreadyOpened) return;
+    held.current = true;
+    haptic('longPress');
+    open({ type: 'track', track, playlistId });
+  };
 
   const activate = () => {
     if (isCurrent) usePlayer.getState().setExpanded(true);
@@ -61,7 +81,27 @@ export function TrackRow({
       role="button"
       tabIndex={0}
       className={`track-row ${isCurrent ? 'playing' : ''} ${disliked ? 'disliked' : ''}`}
-      onClick={activate}
+      onPointerDown={(event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        cancelHold();
+        held.current = false;
+        if (event.pointerType === 'mouse') return;
+        start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        holdTimer.current = setTimeout(openHeld, 520);
+      }}
+      onPointerMove={(event) => {
+        const point = start.current;
+        if (point?.id === event.pointerId && Math.hypot(event.clientX - point.x, event.clientY - point.y) > 10) cancelHold();
+      }}
+      onPointerUp={cancelHold}
+      onPointerLeave={cancelHold}
+      onPointerCancel={cancelHold}
+      onClick={() => {
+        if (held.current) {
+          return;
+        }
+        activate();
+      }}
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
         event.preventDefault();
@@ -69,7 +109,8 @@ export function TrackRow({
       }}
       onContextMenu={(e) => {
         e.preventDefault();
-        open({ type: 'track', track, playlistId });
+        e.stopPropagation();
+        openHeld();
       }}
     >
       {numbered && <span className="track-index">{index + 1}</span>}
@@ -96,6 +137,8 @@ export function TrackRow({
         aria-label="More"
         onClick={(e) => {
           e.stopPropagation();
+          if (e.detail !== 0 && held.current) return;
+          cancelHold();
           open({ type: 'track', track, playlistId, anchor: e.currentTarget.getBoundingClientRect() });
         }}
       >

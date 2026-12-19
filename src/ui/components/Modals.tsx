@@ -97,10 +97,13 @@ function TrackMenu({ m }: { m: Extract<Modal, { type: 'track' }> }) {
       ]
     : [];
   const downloaded = useOffline((s) => !!s.items[track.key]);
+  const youtubeUrl = track.source === 'youtube' && /^[\w-]{11}$/.test(track.id)
+    ? `https://www.youtube.com/watch?v=${track.id}` : undefined;
   const items: MenuItem[] = [
     ...playback,
     ...sleepItem,
     { ...toArtist, separatorBefore: isCurrent },
+    ...(youtubeUrl ? [{ label: `${t('openIn')} YouTube`, icon: <IconExternal size={18} />, onSelect: () => void openExternal(youtubeUrl) }] : []),
     // A live, endless wave built around this track (player/wave.ts).
     { label: t('waveFromThisTrack'), icon: <IconWaveform size={18} />, onSelect: () => void startWave({ kind: 'track', track }), separatorBefore: true },
     { label: t('whyThis'), icon: <IconWaveform size={18} />, onSelect: () => openWhy(track) },
@@ -113,7 +116,7 @@ function TrackMenu({ m }: { m: Extract<Modal, { type: 'track' }> }) {
     { label: liked ? t('unlike') : t('like'), icon: <IconHeart size={18} filled={liked} />, onSelect: () => useLibrary.getState().toggleLike(track), separatorBefore: true },
     { label: t('dislike'), icon: <IconBan size={18} />, checked: disliked, onSelect: () => useLibrary.getState().toggleDislike(track) },
     { label: t('share'), icon: <IconShare size={18} />, onSelect: () => shareTrack(track, t('copied')), separatorBefore: true },
-    ...(track.url ? [{ label: `${t('openIn')} ${sourceName(track.source)}`, icon: <IconExternal size={18} />, onSelect: () => openExternal(track.url!) }] : []),
+    ...(track.url && !youtubeUrl ? [{ label: `${t('openIn')} ${sourceName(track.source)}`, icon: <IconExternal size={18} />, onSelect: () => openExternal(track.url!) }] : []),
     ...(m.playlistId
       ? [{ label: t('removeFromPlaylist'), icon: <IconTrash size={18} />, destructive: true, onSelect: () => useLibrary.getState().removeFromPlaylist(m.playlistId!, track.key) }]
       : []),

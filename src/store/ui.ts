@@ -58,7 +58,11 @@ export const useUi = create<UiState>((set, get) => ({
     set((s) => (s.tab === tab ? { stacks: { ...s.stacks, [tab]: [] } } : { tab })),
   push: (r) => set((s) => ({ stacks: { ...s.stacks, [s.tab]: [...s.stacks[s.tab], r] } })),
   pop: () => set((s) => ({ stacks: { ...s.stacks, [s.tab]: s.stacks[s.tab].slice(0, -1) } })),
-  open: (m) => set((s) => ({ modals: [...s.modals, m] })),
+  open: (m) => set((s) => {
+    const current = s.modals.at(-1);
+    if (m.type === 'track' && current?.type === 'track' && current.track.key === m.track.key) return s;
+    return { modals: [...s.modals, m] };
+  }),
   close: () => set((s) => ({ modals: s.modals.slice(0, -1) })),
   back: () => {
     const s = get();

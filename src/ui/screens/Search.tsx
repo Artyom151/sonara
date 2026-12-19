@@ -9,6 +9,8 @@ import { useT, useLang } from '../i18n';
 import { IconClose, IconSearch } from '../icons';
 import { SOURCE_ORDER, SOURCES, SourceIcon } from '../sources';
 import { useHome } from './Home';
+import vkLogo from '../../../assets/vk-logo.png';
+import { openExternal } from '../components/actions';
 import { LibraryRow } from './Likes';
 
 const YT_PLAYLIST = /[?&]list=([\w-]+)/;
@@ -81,6 +83,13 @@ export function Search() {
           { value: 'all', label: t('all') },
           ...SOURCE_ORDER.map((id) => ({ value: id, title: SOURCES[id].name, label: <SourceIcon source={id} size={19} /> })),
         ]} />
+        <button className="btn tonal small external-music-search" onClick={() => {
+          commit();
+          void openExternal(`https://vk.com/audio?q=${encodeURIComponent(query)}`);
+        }}>
+          <img src={vkLogo} alt="" width={18} height={18} />
+          {ru ? 'Искать в VK Музыке' : 'Search VK Music'}
+        </button>
         {loading && <div className="loading-rows" aria-busy="true"><i /><i /><i /></div>}
         {error && <div className="page-state" role="alert"><p>{error}</p><button className="filter-chip" onClick={() => retry(attempt + 1)}>{t('retry')}</button></div>}
         {result && <div className="catalog-results" onClick={commit}>
