@@ -392,3 +392,50 @@ body,
   .library-page .page-toolbar { gap: 0; }
   .library-page .toolbar-actions .icon-button { min-width: 32px; }
 }
+
+/* Queue sheet */
+.sheet.sheet-list { --g-radius: 28px; --lg-tint: #1b1c20ee; }
+.sheet-list:has(.queue-sheet) { height: min(74dvh, 680px); }
+.queue-sheet { padding: 2px 8px 12px; }
+.queue-sheet .total { display: flex; padding-inline: 8px; }
+.queue-sheet .total button { padding: 8px 13px; border-radius: 999px; background: #ffffff0c; }
+.queue-sheet .queue-row { min-height: 62px; padding-inline: 8px; border-radius: 17px; }
+.queue-sheet .queue-row .track-art { width: 46px; height: 46px; border-radius: 12px; }
+.queue-sheet > p { padding: 12px 10px; color: var(--text-2); }
+.sheet-list .sheet-handle { position: relative; }
+.sheet-list .sheet-title { padding-inline: 56px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sheet-dismiss {
+  position: absolute;
+  right: 12px;
+  top: 13px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid #ffffff18;
+  background: #ffffff0b;
+}
+.sheet-dismiss:active { background: #ffffff24; }
+.sheet-list .queue-sheet { max-height: none; overflow: visible; }
+.sheet-list .queue-sheet .total { justify-content: flex-end; padding-block: 4px 8px; }
+.sheet-list .queue-sheet .total:empty { display: none; }
+.sheet-list .queue-row small { color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sheet-list .queue-grip { display: grid; place-items: center; }
+
+/* Lyrics use the same artwork stage in both layouts. */
+.pl-stage.view-lyrics .pl-art > * { filter: blur(26px) brightness(.65); transform: scale(1.16); }
+.pl-lyrics-overlay {
+  background: linear-gradient(180deg, #12131544, #070809c2);
+  touch-action: pan-y;
+}
+.pl-lyrics-overlay .pl-lyrics.big {
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+.pl-lyrics-overlay .pl-lyrics.big.plain { padding-block: 24px; }
+.phone-player .pl-lyrics-overlay .pl-lyrics.big { padding-inline: 18px; }
+.phone-player .pl-lyrics-overlay .pl-lyrics.big p { font-size: clamp(20px, 6vw, 30px); line-height: 1.2; }
+.fullplayer .player-tools button[aria-pressed='true'] { background: #fff; color: #141518; }

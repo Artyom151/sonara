@@ -2,7 +2,7 @@ import { isDownloaded, offlineArtUrl } from '../../player/offline';
 import { animate, AnimatePresence, motion, useDragControls, useMotionValue, useReducedMotion, useSpring, useTransform, type PanInfo } from 'motion/react';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { IconCheck, IconChevronDown, IconChevronLeft, IconChevronRight } from '../icons';
+import { IconCheck, IconClose, IconChevronDown, IconChevronLeft, IconChevronRight } from '../icons';
 import { MENU_CONTENT_SPRING, MENU_SPRING } from '../glass/sdk';
 import { refreshGlass } from '../glass/liquid';
 import { needsNativeArtwork, proxiedArtwork } from '../artwork';
@@ -408,7 +408,7 @@ export function Slider({
 }
 
 /* Sheet */
-export function Sheet({ open, onClose, children, title, full }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; full?: boolean }) {
+export function Sheet({ open, onClose, children, title, full, variant, closeLabel }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; full?: boolean; variant?: 'list'; closeLabel?: string }) {
   const sheetDrag = useDragControls();
   const onDragEnd = (_: unknown, info: PanInfo) => {
     if (info.offset.y > 120 || info.velocity.y > 600) onClose();
@@ -420,7 +420,10 @@ export function Sheet({ open, onClose, children, title, full }: { open: boolean;
         // backdrop root, which then shows no blur until the animation ends.
         <motion.div className="sheet-scrim" initial={{ backgroundColor: 'rgba(0,0,0,0)' }} animate={{ backgroundColor: 'rgba(0,0,0,0.55)' }} exit={{ backgroundColor: 'rgba(0,0,0,0)' }} onClick={onClose}>
           <motion.div
-            className={`sheet glass dark ${full ? 'full' : ''}`}
+            className={`sheet glass dark ${full ? 'full' : ''} ${variant ? 'sheet-' + variant : ''}`}
+            role={variant ? 'dialog' : undefined}
+            aria-modal={variant ? true : undefined}
+            aria-label={typeof title === 'string' ? title : undefined}
             initial={{ y: '100%' }}
             animate={{ y: 0 }}
             exit={{ y: '100%' }}
@@ -428,7 +431,7 @@ export function Sheet({ open, onClose, children, title, full }: { open: boolean;
             drag="y"
             dragListener={false}
             dragControls={sheetDrag}
-            onPointerDown={(e) => !(e.target as HTMLElement).closest('.sheet-body') && sheetDrag.start(e)}
+            onPointerDown={(e) => !(e.target as HTMLElement).closest('.sheet-body, button') && sheetDrag.start(e)}
             dragConstraints={{ top: 0, bottom: 0 }}
             dragElastic={{ top: 0.05, bottom: 0.9 }}
             onDragEnd={onDragEnd}
@@ -440,6 +443,7 @@ export function Sheet({ open, onClose, children, title, full }: { open: boolean;
               <div className="sheet-handle">
                 <div className="grabber" />
                 {title && <div className="sheet-title">{title}</div>}
+                {closeLabel && <button type="button" className="sheet-dismiss" aria-label={closeLabel} onClick={onClose}><IconClose size={16} /></button>}
               </div>
               <div className="sheet-body">
                 {children}

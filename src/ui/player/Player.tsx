@@ -16,7 +16,6 @@ import { RepeatControl } from '../components/RepeatControl';
 import { Art, Marquee, Segmented, Slider } from '../components/controls';
 import { SpeedControl } from '../components/SpeedControl';
 import { SourceMark } from '../components/TrackRow';
-import { QueueRows } from '../components/Modals';
 import { fmtTime, useT, useLang } from '../i18n';
 import {
   IconBackward,
@@ -345,7 +344,7 @@ function Stage({ track, lyrics, view, panel, onToggle, onSwipeDown }: StageProps
           <Art src={art} seed={track.key} />
         </motion.div>
       </AnimatePresence>
-      {body && <div className="pl-overlay">{body}</div>}
+      {body && <div className={view === 'lyrics' ? 'pl-overlay pl-lyrics-overlay' : 'pl-overlay'}>{body}</div>}
       {view === 'cover' && (
         <>
           <div className="pl-speed">
@@ -439,14 +438,12 @@ export function Player() {
   const [view, setView] = useState<View>('cover');
   const [panel, setPanel] = useState<Panel | null>(null);
   const ru = useLang() === 'ru';
-  const page = desktop ? null : view === 'lyrics' ? 'lyrics' : panel === 'queue' ? 'queue' : null;
-  const selectPage = (next: 'lyrics' | 'queue' | 'cover') => {
-    setView(next === 'lyrics' ? 'lyrics' : 'cover');
-    setPanel(next === 'queue' ? 'queue' : null);
-  };
   const togglePanel = (p: Panel) => {
-    // On phones the listening pages share transport controls and navigation.
-    if (!desktop && p !== 'about') return selectPage(p);
+    if (p === 'queue') {
+      setPanel(null);
+      open({ type: 'queue' });
+      return;
+    }
     setPanel((cur) => (cur === p ? null : p));
   };
   const { items: comments } = useComments(expanded ? track?.key : undefined);
@@ -494,27 +491,6 @@ export function Player() {
           dragElastic={{ top: 0, bottom: 0.7 }}
           onDragEnd={onDragEnd}
         >
-          {page ? <section className="listening" onPointerDown={e=>e.stopPropagation()}>
-            <header>
-              <button onClick={close} aria-label={t('close')}><IconChevronDown size={20}/></button>
-              {page==='lyrics' ? t('lyrics') : ru ? 'Очередь' : 'Queue'}
-              <button onClick={more} aria-label="More"><IconMore size={19}/></button>
-            </header>
-            <div className="song">
-              <button onClick={()=>selectPage('cover')}>
-                <Art src={track.artwork} seed={track.key}/>
-                <span>{track.title}<small>{track.artist}</small></span>
-              </button>
-              <LikeButton className="song-like" track={track}/>
-            </div>
-            {page==='lyrics' ? <LyricsView lyrics={lyrics}/> : <div className="upcoming"><QueueRows mobile/></div>}
-            <Scrubber/>
-            <PlaybackControls/>
-            <nav>{(['cover','lyrics','queue'] as const).map(item=>
-              <button key={item} aria-pressed={page===item} onClick={()=>selectPage(item)}>
-                {item==='cover' ? ru?'Плеер':'Player' : item==='lyrics' ? t('lyrics') : ru?'Очередь':'Queue'}
-              </button>)}</nav>
-          </section> : <>
           <header className="pl-top" data-tauri-drag-region>
             <button className="pl-btn" onClick={close} aria-label={t('close')}>
               <IconChevronDown size={20} />
@@ -563,15 +539,17 @@ export function Player() {
             <Scrubber />
             <PlaybackControls />
             <div className="player-tools">
-              <button className="icon-button" aria-label={t('queue')} onClick={() => desktop ? open({ type: 'queue' }) : selectPage('queue')}><IconQueue size={19} /></button>
+              <button className="icon-button" aria-label={t('queue')} onClick={() => open({ type: 'queue' })}><IconQueue size={19} /></button>
               <button className="icon-button" aria-label={t('equalizer')} onClick={() => open({ type: 'equalizer' })}><IconSliders size={19} /></button>
               <DownloadTrack track={track} />
-              <button className="icon-button" aria-label={t('lyrics')} onClick={() => desktop ? setView(view === 'lyrics' ? 'cover' : 'lyrics') : selectPage('lyrics')}><IconQuote size={18} /></button>
+              <button className="icon-button" aria-label={t('lyrics')} aria-pressed={view === 'lyrics'} onClick={() => {
+                setPanel(null);
+                setView(view === 'lyrics' ? 'cover' : 'lyrics');
+              }}><IconQuote size={18} /></button>
               {commentsButton}
               <button className="icon-button" aria-label={t('share')} onClick={() => shareTrack(track, t('copied'))}><IconShare size={18} /></button>
             </div>
           </footer>
-          </>}
         </motion.div>
       )}
     </AnimatePresence>

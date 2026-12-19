@@ -20,6 +20,7 @@ import {
   IconClose,
   IconExternal,
   IconHeart,
+  IconGrab,
   IconMusicList,
   IconPerson,
   IconPlus,
@@ -248,7 +249,7 @@ function CreatePlaylist({ m }: { m: Extract<Modal, { type: 'createPlaylist' }> }
 function Queue() {
   const close = useUi(s=>s.close);
   const t = useT();
-  return <Sheet open onClose={close} title={t('queue')} full><QueueRows/></Sheet>;
+  return <Sheet open onClose={close} variant="list" title={t('queue')} closeLabel={t('close')}><div className="queue-sheet"><QueueRows mobile /></div></Sheet>;
 }
 
 export function QueueRows({ mobile = false }: {mobile?: boolean}) {
@@ -283,7 +284,6 @@ export function QueueRows({ mobile = false }: {mobile?: boolean}) {
   return (
     <>
       {mobile && <div className="total">
-        {t('queue')}
         {upcoming.length > 1 && <button onClick={()=>{
           const remaining = queue.slice(0,index+1);
           usePlayer.getState().patch({queue:remaining, baseQueue:remaining, lastRemoved:null});
@@ -334,7 +334,7 @@ export function QueueRows({ mobile = false }: {mobile?: boolean}) {
                 usePlayer.getState().moveAt(index + i, to);
                 requestAnimationFrame(() => document.querySelectorAll<HTMLButtonElement>('.queue-grip')[to - index - 1]?.focus());
               }}
-            >{mobile ? '=' : '⠿'}</button><button
+            ><IconGrab size={17} /></button><button
               className="row-btn"
               aria-label={t('removeFromQueue')}
               onClick={(e) => {

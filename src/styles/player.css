@@ -373,7 +373,11 @@
   color: var(--text-2);
 }
 .app.desk .pl-sub {
-  display: none;
+  margin-inline: auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .app.desk .pl-volume {
   justify-self: end;
