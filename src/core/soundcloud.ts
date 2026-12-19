@@ -43,6 +43,7 @@ export class SoundCloud {
   constructor(
     private fetcher: Fetcher,
     private store: KeyValueStore = memoryStore(),
+    private importToken?: () => string | undefined,
   ) {}
 
   async clientId(refresh = false): Promise<string> {
@@ -194,12 +195,57 @@ export class SoundCloud {
     return { ...this.mapPlaylist(p), trackCount: tracks.length, tracks };
   }
 
-  /** A playlist (set) from its soundcloud.com link. */
+  private async importRequest(url: URL, token: string) {
+    if (url.origin !== 'https://api.soundcloud.com') throw new Error('Invalid SoundCloud API URL');
+    const response = await this.fetcher(url.href, { headers: { Authorization: `OAuth ${token}`, Accept: 'application/json' } });
+    if (!response.ok) throw new Error(`SoundCloud import HTTP ${response.status}`);
+    return response.json();
+  }
+
+  private resolveImport(url: string, token?: string) {
+    if (!token) return this.get('/resolve', { url });
+    const endpoint = new URL('/resolve', 'https://api.soundcloud.com');
+    endpoint.searchParams.set('url', url);
+    return this.importRequest(endpoint, token);
+  }
+
+  private mapImportedTrack(track: any): Track | undefined {
+    const id = track?.id ?? String(track?.urn ?? '').match(/^soundcloud:tracks:(\d+)$/)?.[1];
+    if (!id || !track.title || track.sharing === 'private' || track.policy === 'BLOCK' || track.access === 'blocked') return undefined;
+    return this.mapTrack({ ...track, id });
+  }
+
   async playlistByUrl(url: string): Promise<Playlist> {
-    const p = await this.get('/resolve', { url });
-    if (p?.kind !== 'playlist') throw new Error('Not a SoundCloud playlist link');
-    const tracks = await this.hydrate(p.tracks ?? []);
-    return { ...this.mapPlaylist(p), trackCount: tracks.length, tracks };
+    const token = this.importToken?.();
+    const playlist = await this.resolveImport(url, token);
+    if (playlist?.kind !== 'playlist' || playlist.sharing === 'private') throw new Error('Public SoundCloud playlist unavailable');
+    if (!token) {
+      const tracks = await this.hydrate(playlist.tracks ?? []);
+      return { ...this.mapPlaylist(playlist), tracks };
+    }
+    const urn = playlist.urn ?? playlist.id;
+    if (!urn) throw new Error('SoundCloud playlist has no identifier');
+    let next: URL | undefined = new URL(`/playlists/${encodeURIComponent(urn)}/tracks?linked_partitioning=true&limit=100`, 'https://api.soundcloud.com');
+    const visited = new Set<string>();
+    const tracks: Track[] = [];
+    while (next && !visited.has(next.href)) {
+      visited.add(next.href);
+      const page = await this.importRequest(next, token);
+      const rows = Array.isArray(page) ? page : page.collection ?? [];
+      for (const row of rows) {
+        const track = this.mapImportedTrack(row);
+        if (track) tracks.push(track);
+      }
+      next = page.next_href ? new URL(page.next_href, next) : undefined;
+    }
+    return { ...this.mapPlaylist(playlist), tracks };
+  }
+
+  async trackByUrl(url: string): Promise<Track> {
+    const data = await this.resolveImport(url, this.importToken?.());
+    const track = data?.kind === 'track' && this.mapImportedTrack(data);
+    if (!track) throw new Error('SoundCloud track unavailable');
+    return track;
   }
 
   async playlist(id: string): Promise<Playlist> {

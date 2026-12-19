@@ -10,6 +10,7 @@ import './styles/account.css';
 import '@fontsource-variable/unbounded';
 import './styles/mobile.css';
 import './styles/matte.css';
+import './styles/collection-refresh.css';
 import './player/engine';
 import './player/equalizer';
 import './platform/dpi';

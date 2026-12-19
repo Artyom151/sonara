@@ -137,6 +137,12 @@ export class YandexMusic {
     return { ...this.mapPlaylist(p, owner), trackCount: tracks.length, tracks };
   }
 
+  async track(id: string): Promise<Track> {
+    const [track] = await this.tracksById([id]);
+    if (!track) throw new Error('Yandex Music track unavailable');
+    return track;
+  }
+
   async search(q: string): Promise<Track[]> {
     const path = `/search?text=${encodeURIComponent(q)}&type=track&page=0&nocorrect=false`;
     let r = await this.get(path);

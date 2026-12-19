@@ -55,6 +55,11 @@ export function LookSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet open onClose={onClose} title={t('appearance')}>
       <div className="look">
+        <div className="profile-look-preview" style={{ background: `linear-gradient(145deg, ${gradient.from}, ${gradient.to})` }}>
+          <Avatar avatar={profile?.avatar} name={profile?.displayName} size={36} />
+          <span>{profile?.displayName || 'Sonara'}</span>
+        </div>
+        <section className="profile-look-section">
         <div className="look-label">{t('banner')}</div>
         <div className="look-row">
           <button className={`look-swatch look-photo ${bannerKind === 'photo' ? 'on' : ''}`} aria-label={t('bannerPhoto')} title={t('bannerPhoto')} onClick={() => photoInput.current?.click()}>
@@ -99,6 +104,8 @@ export function LookSheet({ onClose }: { onClose: () => void }) {
           </>
         )}
 
+        </section>
+        <section className="profile-look-section">
         <div className="look-label">{t('background')}</div>
         <div className="look-row">
           <button
@@ -124,6 +131,8 @@ export function LookSheet({ onClose }: { onClose: () => void }) {
         </div>
         <div className="look-hint">{hasArtwork ? t('backgroundHint') : t('backgroundNeedsTrack')}</div>
 
+        </section>
+        <section className="profile-look-section">
         <div className="look-label">{t('frame')}</div>
         <div className="look-row look-frames">
           {Array.from({ length: FRAME_COUNT }, (_, i) => (
@@ -135,6 +144,7 @@ export function LookSheet({ onClose }: { onClose: () => void }) {
             </button>
           ))}
         </div>
+        </section>
       </div>
     </Sheet>
   );

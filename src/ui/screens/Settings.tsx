@@ -12,7 +12,7 @@ import { Logo } from '../components/Brand';
 import { Select, Toggle } from '../components/controls';
 import { toast } from '../components/Toast';
 import { openExternal } from '../components/actions';
-import { useT } from '../i18n';
+import { useLang, useT } from '../i18n';
 import { IconChevronLeft, IconChevronRight, IconDiscord, IconMusic, IconQuote, IconShield } from '../icons';
 import { useAccount } from '../../account/store';
 import { pull, useCloud } from '../../account/cloud';
@@ -148,6 +148,48 @@ function UpdateCells() {
   );
 }
 
+function AppearanceSettings() {
+  const t = useT();
+  const ru = useLang() === 'ru';
+  const desktop = useDesktop();
+  const s = useSettings();
+  const themes = [['system', t('themeSystem')], ['light', t('themeLight')], ['dark', t('themeDark')]] as const;
+  return (
+    <section id="settings-appearance" className="appearance-panel">
+      <h2>{t('appearance')}</h2>
+      <h3 id="appearance-theme">{t('theme')}</h3>
+      <div className="appearance-themes" role="group" aria-labelledby="appearance-theme">
+        {themes.map(([mode, label]) => (
+          <button key={mode} className="appearance-theme" aria-pressed={s.theme === mode} onClick={() => s.set({ theme: mode })}>
+            <span className={`appearance-sample theme-${mode}`} aria-hidden="true"><i /><i /><i /><b /></span>
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
+      <h3>{ru ? 'Интерфейс' : 'Interface'}</h3>
+      <div className="group appearance-options">
+        <Cell noicon label={t('glassStyle')}>
+          <Select value={s.glass} options={[{ value: 'clear', label: t('glassClear') }, { value: 'tinted', label: t('glassTinted') }]} onChange={(v) => s.set({ glass: v })} />
+        </Cell>
+        <Cell noicon label={t('islandPlayer')} hint={t(desktop ? 'islandPlayerHintDesk' : 'islandPlayerHint')}>
+          <Toggle checked={s.islandPlayer} onChange={(v) => s.set({ islandPlayer: v })} />
+        </Cell>
+        {desktop && <Cell noicon label={t('railSide')}>
+          <Select value={s.railSide} options={[{ value: 'left', label: t('railLeft') }, { value: 'right', label: t('railRight') }]} onChange={(v) => s.set({ railSide: v })} />
+        </Cell>}
+      </div>
+      <h3>{ru ? 'Анимация и язык' : 'Motion and language'}</h3>
+      <div className="group appearance-options">
+        <Cell noicon label={t('reduceMotion')}><Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} /></Cell>
+        <Cell noicon label={t('splash')}><Toggle checked={s.showSplash} onChange={(v) => s.set({ showSplash: v })} /></Cell>
+        <Cell noicon label={t('language')}>
+          <Select value={s.lang} options={[{ value: 'auto', label: t('auto') }, { value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} onChange={(v) => s.set({ lang: v })} />
+        </Cell>
+      </div>
+    </section>
+  );
+}
+
 export function Settings({ section }: {section?: 'playback' | 'appearance' | 'equalizer'}) {
   useEffect(() => {
     if (section) document.getElementById('settings-'+section)?.scrollIntoView();
@@ -157,7 +199,6 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
   const pop = useUi((x) => x.pop);
   const open = useUi((x) => x.open);
   const account = useAccount();
-  const desktop = useDesktop();
   const cloud = useCloud();
   return (
     <div className="screen settings">
@@ -169,47 +210,7 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
         <div style={{ width: 44 }} />
       </div>
 
-      <div id="settings-appearance" className="group-label">{t('appearance')}</div>
-      <div className="group">
-        <Cell noicon label={t('theme')}>
-          <Select
-            value={s.theme}
-            options={[
-              { value: 'system', label: t('themeSystem') },
-              { value: 'light', label: t('themeLight') },
-              { value: 'dark', label: t('themeDark') },
-            ]}
-            onChange={(v) => s.set({ theme: v })}
-          />
-        </Cell>
-        {desktop && (
-          <Cell noicon label={t('railSide')}>
-            <Select
-              value={s.railSide}
-              options={[
-                { value: 'left', label: t('railLeft') },
-                { value: 'right', label: t('railRight') },
-              ]}
-              onChange={(v) => s.set({ railSide: v })}
-            />
-          </Cell>
-        )}
-        <Cell noicon label={t('glassStyle')}>
-          <Select value={s.glass} options={[{ value: 'clear', label: t('glassClear') }, { value: 'tinted', label: t('glassTinted') }]} onChange={(v) => s.set({ glass: v })} />
-        </Cell>
-         <Cell noicon label={t('islandPlayer')} hint={t(desktop ? 'islandPlayerHintDesk' : 'islandPlayerHint')}>
-          <Toggle checked={s.islandPlayer} onChange={(v) => s.set({ islandPlayer: v })} />
-        </Cell>
-        <Cell noicon label={t('reduceMotion')}>
-          <Toggle checked={s.reduceMotion} onChange={(v) => s.set({ reduceMotion: v })} />
-        </Cell>
-        <Cell noicon label={t('splash')}>
-          <Toggle checked={s.showSplash} onChange={(v) => s.set({ showSplash: v })} />
-        </Cell>
-        <Cell noicon label={t('language')}>
-          <Select value={s.lang} options={[{ value: 'auto', label: t('auto') }, { value: 'ru', label: 'Русский' }, { value: 'en', label: 'English' }]} onChange={(v) => s.set({ lang: v })} />
-        </Cell>
-      </div>
+      <AppearanceSettings />
 
       <div className="group-label">{t('sources')}</div>
       <div className="group">

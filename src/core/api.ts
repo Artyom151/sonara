@@ -9,6 +9,7 @@ import { YandexMusic } from './yandex';
 
 /** Optional tokens (VITE_YANDEX_MUSIC_TOKEN in .env). */
 export interface SourceTokens {
+  soundcloudImport?: () => string | undefined;
   /** Full tracks and search: the token from Settings, else the one built into the app. */
   yandex?: () => string | undefined;
   /** The listener's own token only (their personal library). */
@@ -58,7 +59,7 @@ export function createCoreApi(
   store?: KeyValueStore,
   tokens: SourceTokens = {},
 ): SonaraApi & { sc: SoundCloud; yt: YouTube; dz: Deezer; ym: YandexMusic; matcher: RecordingMatcher; match: (t: Track) => Promise<Track | null> } {
-  const sc = new SoundCloud(fetcher, store);
+  const sc = new SoundCloud(fetcher, store, tokens.soundcloudImport);
   // Warm up in the background: the public client_id is ready before the first search.
   void sc.clientId().catch(() => {});
   const yt = new YouTube(fetcher);
@@ -78,16 +79,33 @@ export function createCoreApi(
   const yandexStream = async (t: Track): Promise<StreamInfo> => (await settle(ym.full(t.id), null)) ?? ym.preview(t.id);
 
   const importLink = async (raw: string): Promise<Playlist> => {
-    const url = raw.trim();
-    const ym1 = url.match(/music\.yandex\.[a-z]+\/users\/([^/?#]+)\/playlists\/(\d+)/);
-    if (ym1) return ym.playlist(`${decodeURIComponent(ym1[1])}:${ym1[2]}`);
-    const ym2 = url.match(/music\.yandex\.[a-z]+\/album\/(\d+)/);
-    if (ym2) return ym.playlist(`album:${ym2[1]}`);
-    const ytList = url.match(/(?:youtube\.com|youtu\.be).*[?&]list=([\w-]+)/);
-    if (ytList) return yt.playlist(ytList[1]);
-    if (/soundcloud\.com\//.test(url)) return sc.playlistByUrl(url.split('?')[0]);
-    const dzList = url.match(/deezer\.com\/(?:[a-z]{2}\/)?playlist\/(\d+)/);
-    if (dzList) return dz.playlist(dzList[1]);
+    const url = new URL(raw.trim());
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Unsupported link');
+    const host = url.hostname.toLowerCase();
+    const path = url.pathname;
+    const single = (track: Track): Playlist => ({
+      key: track.key, id: track.id, source: track.source, title: track.title,
+      subtitle: track.artist, artwork: track.artwork, trackCount: 1, tracks: [track],
+    });
+    const yandexImport = ymOwn.hasToken ? ymOwn : ym;
+    if (/^music\.yandex\.(ru|com|by|kz|uz|kg|am)$/.test(host)) {
+      const track = path.match(/^\/(?:album\/(\d+)\/)?track\/(\d+)\/?$/);
+      if (track) return single(await yandexImport.track(track[1] ? `${track[2]}:${track[1]}` : track[2]));
+      const playlist = path.match(/^\/users\/([^/]+)\/playlists\/(\d+)\/?$/);
+      if (playlist) return yandexImport.playlist(`${decodeURIComponent(playlist[1])}:${playlist[2]}`);
+      const album = path.match(/^\/album\/(\d+)\/?$/);
+      if (album) return yandexImport.playlist(`album:${album[1]}`);
+    }
+    const list = url.searchParams.get('list');
+    if ((host === 'youtu.be' || /^(?:www\.|music\.|m\.)?youtube\.com$/.test(host)) && list && /^[\w-]+$/.test(list)) return yt.playlist(list);
+    if (host === 'soundcloud.com' || host === 'www.soundcloud.com' || host === 'm.soundcloud.com') {
+      const permalink = new URL(path, 'https://soundcloud.com');
+      return path.includes('/sets/') ? sc.playlistByUrl(permalink.href) : single(await sc.trackByUrl(permalink.href));
+    }
+    if (host === 'deezer.com' || host === 'www.deezer.com') {
+      const playlist = path.match(/^\/(?:[a-z]{2}\/)?playlist\/(\d+)\/?$/);
+      if (playlist) return dz.playlist(playlist[1]);
+    }
     throw new Error('Unsupported link');
   };
 

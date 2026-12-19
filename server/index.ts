@@ -37,6 +37,7 @@ try {
 }
 const api = createCoreApi((url, init) => fetch(url, init), undefined, {
   yandex: () => process.env.VITE_YANDEX_MUSIC_TOKEN || undefined,
+  soundcloudImport: () => process.env.SOUNDCLOUD_IMPORT_ACCESS_TOKEN?.trim() || undefined,
 });
 
 // Deezer catalogue through deezer-api-ts (search, artists, albums).

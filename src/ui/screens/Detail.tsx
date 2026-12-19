@@ -1,3 +1,4 @@
+import { LibraryArtwork } from '../components/LibraryArtwork';
 import { DownloadAllButton, DownloadsScreen } from '../components/Downloads';
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../../core';
@@ -13,7 +14,7 @@ import { toast } from '../components/Toast';
 import { ArtistScreen } from './Artist';
 import { TrackList } from '../components/TrackRow';
 import { useT } from '../i18n';
-import { IconCamera, IconCheck, IconChevronLeft, IconHeart, IconMore, IconPencil, IconPlay, IconPlus, IconShuffle, IconTrash, IconWaveform } from '../icons';
+import { IconCamera, IconCheck, IconChevronLeft, IconMore, IconPencil, IconPlay, IconPlus, IconShuffle, IconTrash, IconWaveform } from '../icons';
 import { startWave } from '../../player/wave';
 import { useAsync } from '../useAsync';
 import { usePersonalPicks } from '../../player/recommend';
@@ -65,6 +66,7 @@ function Collection({
 }) {
   const t = useT();
   const color = useHeroColor(artwork);
+  const liked = contextId === 'likes';
   const play = (shuffle: boolean) => {
     if (!tracks.length) return;
     const st = usePlayer.getState();
@@ -72,9 +74,9 @@ function Collection({
     st.playQueue(tracks, shuffle ? Math.floor(Math.random() * tracks.length) : 0, { title, id: contextId });
   };
   return (
-    <div className="screen">
+    <div className={liked ? "screen collection-page liked-page" : "screen"}>
       <NavBar title={title} right={right} />
-      <div className="hero">
+      <div className={liked ? "hero collection-header" : "hero"}>
         <div className="hero-bg" style={{ background: `radial-gradient(70% 60% at 50% 30%, ${color}, transparent 75%)` }} />
         <div className="hero-art">{cover ?? <Art src={artwork} seed={contextId} />}</div>
         <div className="hero-copy">
@@ -231,7 +233,7 @@ function LikedScreen() {
     <Collection
       title={t('likedSongs')}
       subtitle={`${likes.length} ${t('tracks')}`}
-      cover={<div style={{ width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg,#ff375f,#bf5af2)', color: '#fff' }}><IconHeart size={72} filled /></div>}
+      cover={<LibraryArtwork tracks={likes} kind="liked" />}
       tracks={likes}
       contextId="likes"
       extra={!likes.length && <div className="empty">{t('emptyLikes')}</div>}

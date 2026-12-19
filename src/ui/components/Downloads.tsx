@@ -1,13 +1,18 @@
+import { usePlayer } from '../../store/player';
+import { LibraryArtwork } from './LibraryArtwork';
 import { useState } from 'react';
+import { readRecordings } from '../../core/import-file';
+import { norm, scoreCandidate } from '../../core/match';
+import { useSettings } from '../../store/settings';
 import { api } from '../../core';
 import type { Track } from '../../core/types';
 import { cancelDownloads, clearDownloads, download, useOffline } from '../../player/offline';
 import { useLibrary } from '../../store/library';
 import { useUi } from '../../store/ui';
-import { useT } from '../i18n';
-import { IconCheck, IconDownload } from '../icons';
+import { useLang, useT } from '../i18n';
+import { IconCheck, IconDownload, IconPlay } from '../icons';
 import { NavBar } from '../screens/Detail';
-import { Alert, Art, Field } from './controls';
+import { Alert, Field } from './controls';
 import { toast } from './Toast';
 import { TrackList } from './TrackRow';
 
@@ -59,12 +64,10 @@ export function DownloadsScreen() {
     .map((e) => e.track);
   const size = Object.values(items).reduce((n, e) => n + e.size, 0);
   return (
-    <div className="screen">
+    <div className="screen collection-page downloads-page">
       <NavBar title={t('downloads')} />
-      <div className="dl-hero">
-        <div className="dl-covers">
-          {tracks.length ? tracks.slice(0, 4).map((x) => <Art key={x.key} src={x.artworkLarge ?? x.artwork} seed={x.key} />) : <IconDownload size={44} />}
-        </div>
+      <div className="dl-hero collection-header">
+        <LibraryArtwork tracks={tracks} kind="downloads" />
         <div className="dl-meta">
           <h1>{t('downloads')}</h1>
           <p>
@@ -81,6 +84,9 @@ export function DownloadsScreen() {
             </small>
           )}
           <div className="dl-actions">
+            {tracks.length > 0 && <button className="btn primary" onClick={() => usePlayer.getState().playQueue(tracks, 0, { title: t('downloads'), id: 'downloads' })}>
+              <IconPlay size={16} /> {t('play')}
+            </button>}
             {queue.length > 0 && (
               <button className="btn tonal small" onClick={cancelDownloads}>
                 {t('cancelDownloads')}
@@ -114,38 +120,93 @@ export function DownloadsScreen() {
 /** Import a playlist or album from a link into a new local playlist. */
 export function ImportSheet() {
   const t = useT();
+  const ru = useLang() === 'ru';
   const close = useUi((s) => s.close);
   const push = useUi((s) => s.push);
   const [url, setUrl] = useState('');
+  const [file, setFile] = useState<File>();
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
   const submit = async () => {
-    if (!url.trim() || busy) return;
+    if ((!url.trim() && !file) || busy) return;
+    if (!file && /^https?:\/\/open\.spotify\.com\//i.test(url.trim())) {
+      setStatus(ru ? 'Для Spotify выбери CSV или JSON с треками из экспорта аккаунта.' : 'For Spotify, choose a track CSV or JSON from your account export.');
+      return;
+    }
     setBusy(true);
+    setStatus('');
     try {
-      const p = await api.importLink(url.trim());
-      if (!p.tracks?.length) throw new Error('empty');
-      const local = useLibrary.getState().createPlaylist(p.title || t('importPlaylist'), p.subtitle ?? '', p.tracks);
+      let title: string;
+      let description = '';
+      let tracks: Track[];
+      let total: number;
+      if (file) {
+        title = file.name.replace(/\.(csv|json)$/i, '');
+        if (file.size > 5_000_000) throw new Error('File exceeds 5 MB');
+        const requested = readRecordings(await file.text());
+        if (!requested.length) throw new Error('No track rows');
+        total = requested.length;
+        const found: Track[] = [];
+        const seen = new Set<string>();
+        const { sources, region, youtubeApiKey } = useSettings.getState();
+        for (let start = 0; start < requested.length; start += 4) {
+          const batch = requested.slice(start, start + 4);
+          const matches = await Promise.all(batch.map(async (entry) => {
+            try {
+              const result = await api.search(`${entry.artist} ${entry.title}`, 'all', { sources, region, youtubeApiKey });
+              const target: Track = { ...entry, key: '', id: '', source: 'deezer' };
+              return result.tracks.flatMap((track) => {
+                const score = scoreCandidate(target, track);
+                const sameTitle = norm(track.title) === norm(entry.title);
+                const sameArtist = norm(track.artist) === norm(entry.artist);
+                return score && (entry.duration || (sameTitle && sameArtist)) ? [score] : [];
+              }).sort((a, b) => b.score - a.score)[0]?.track;
+            } catch {
+              return undefined;
+            }
+          }));
+          for (const track of matches) {
+            if (track && !seen.has(track.key)) { seen.add(track.key); found.push(track); }
+          }
+          setStatus(`${Math.min(start + batch.length, total)}/${total}`);
+        }
+        tracks = found;
+      } else {
+        const playlist = await api.importLink(url.trim());
+        title = playlist.title;
+        description = playlist.subtitle ?? '';
+        tracks = playlist.tracks ?? [];
+        total = playlist.trackCount;
+      }
+      if (!tracks.length) throw new Error('No tracks matched');
+      const local = useLibrary.getState().createPlaylist(title || t('importPlaylist'), description, tracks);
       close();
-      toast(`${t('imported')}: ${p.tracks.length}`);
+      toast(`${t('imported')}: ${tracks.length}/${total}`);
       push({ name: 'local', id: local.id });
-    } catch (e) {
-      console.warn('[import]', e);
-      toast(t('importFailed'));
+    } catch (error) {
+      console.warn('[import]', error instanceof Error ? error.name : 'Import error');
+      setStatus(file ? (ru ? 'Проверь формат файла и доступность треков в каталоге Sonara.' : 'Check the file format and track availability in Sonara.') : t('importFailed'));
+    } finally {
       setBusy(false);
     }
   };
   return (
-    <Alert
-      open
-      title={t('importPlaylist')}
-      message={t('importHint')}
-      onClose={close}
-      actions={[
-        { label: t('cancel'), onPress: close },
-        { label: busy ? '…' : t('importAction'), primary: true, onPress: submit, disabled: !url.trim() || busy },
-      ]}
-    >
-      <Field autoFocus placeholder="https://" value={url} onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && submit()} inputMode="url" />
+    <Alert open title={ru ? 'Импорт музыки' : 'Import music'} onClose={busy ? () => {} : close} actions={[
+      { label: t('cancel'), onPress: close, disabled: busy },
+      { label: busy ? '…' : t('importAction'), primary: true, onPress: submit, disabled: (!url.trim() && !file) || busy },
+    ]}>
+      <p className="import-providers">SoundCloud · {ru ? 'Яндекс Музыка' : 'Yandex Music'} · YouTube · Deezer</p>
+      <Field placeholder="https://" value={url} onChange={(e) => { setUrl(e.target.value); setFile(undefined); }} inputMode="url" disabled={busy} />
+      <label className="import-file import-file-picker">
+        <span>Spotify · {ru ? 'Выбрать CSV или JSON' : 'Choose CSV or JSON'}</span>
+        <input type="file" accept=".csv,.json" disabled={busy} onChange={(e) => {
+          setFile(e.target.files?.[0]);
+          e.currentTarget.value = '';
+          setUrl('');
+        }} />
+        {file && <small>{file.name}</small>}
+      </label>
+      {status && <p role="status" className="import-providers">{status}</p>}
     </Alert>
   );
 }
