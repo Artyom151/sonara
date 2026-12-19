@@ -141,3 +141,111 @@
 .app.sonara-shell.desk .continue-list { grid-auto-columns: clamp(132px, 14%, 176px); }
 .app.sonara-shell.desk .home-overview .track-row { border-radius: 10px; padding-inline: 8px; }
 .app.sonara-shell.desk .handoff { bottom: 144px; width: min(360px, calc(100vw - 48px)); }
+
+/* The desktop player uses a square sleeve and an independently scrolling detail pane. */
+.app.desk .desktop-fullplayer {
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: 14px clamp(22px, 4vw, 64px) 28px;
+  overflow: auto;
+  touch-action: auto;
+}
+.app.desk .desktop-fullplayer .pl-top {
+  width: min(100%, 1250px);
+  margin-inline: auto;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  justify-items: center;
+  border-bottom: 1px solid var(--sep);
+  padding-bottom: 9px;
+}
+.desktop-player-layout {
+  width: min(100%, 1160px);
+  min-height: 0;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, .93fr) minmax(0, 1.07fr);
+  gap: clamp(24px, 4vw, 62px);
+  align-items: stretch;
+  padding-top: clamp(12px, 3vh, 30px);
+}
+.desktop-player-deck {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+}
+.app.desk .desktop-fullplayer .pl-stage {
+  width: min(100%, max(170px, calc(100dvh - 270px)), 510px);
+  aspect-ratio: 1;
+  justify-self: center;
+  align-self: center;
+  border-radius: 20px;
+  box-shadow: 0 16px 42px #0003;
+}
+.desktop-player-transport { width: min(100%, 510px); }
+.desktop-fullplayer .desktop-player-transport .pl-transport { justify-content: center; gap: clamp(8px, 2vw, 24px); }
+.desktop-player-levels { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.desktop-player-details {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr);
+  gap: 12px;
+}
+.desktop-player-track { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.app.desk .desktop-player-track .pl-title { text-align: left; }
+.desktop-player-track h1 {
+  margin: 0;
+  font: 400 clamp(22px, 3vw, 42px)/1.14 var(--display-font);
+  letter-spacing: -.05em;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.app.desk .desktop-player-track .pl-sub { margin: 7px 0 0; }
+.desktop-player-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.desktop-player-panel {
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 12px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.desktop-player-panel .segmented { width: 100%; }
+.desktop-player-panel .seg { min-width: 0; padding-inline: 5px; font-size: clamp(11px, 1.1vw, 14px); }
+.desktop-player-panel-content { min-height: 0; overflow-y: auto; padding: 2px 6px 6px; }
+.desktop-player-panel-content .pl-lyrics { height: 100%; }
+.desktop-player-panel-content .pl-about { padding: 11px 6px; }
+.desktop-player-panel-content .pl-comments { height: 100%; }
+.desktop-player-panel-content .pl-upnext-row:hover { background: rgb(var(--fg-rgb) / .07); }
+@media (max-height: 640px) {
+  .desktop-player-layout { min-height: 450px; padding-top: 6px; }
+  .app.desk .desktop-fullplayer { grid-template-rows: auto minmax(450px, 1fr); overflow-y: auto; }
+}
+.desktop-player-panel-content .pl-comments {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  padding: 6px;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.desktop-player-panel-content .pl-comments-head { display: none; }
+.desktop-player-panel-content .pl-comments .comment,
+.desktop-player-panel-content .pl-comments .composer { background: var(--surface-2); color: var(--text); }
+.desktop-player-panel-content .pl-comments .composer :is(input, textarea) { color: var(--text); }
+@media (min-height: 641px) {
+  .desktop-player-layout {
+    height: min(100%, 760px);
+    align-self: center;
+  }
+}

@@ -4,7 +4,7 @@ import commentsIcon from '../../../assets/message-text-2(2).png?no-inline';
 import equalizerIcon from '../../../assets/setting.png?no-inline';
 import shareIcon from '../../../assets/share.png?no-inline';
 import { animate, AnimatePresence, motion, useDragControls, useMotionValue, type PanInfo } from 'motion/react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CommentsPanel, useComments } from '../account/Comments';
 import { goToArtist } from '../artists';
 import type { Lyrics, Track } from '../../core/types';
@@ -30,22 +30,20 @@ import {
   IconForward,
   IconHeart,
   IconMore,
-  IconMusic,
   IconPause,
   IconPlay,
   IconPlus,
   IconQueue,
-  IconQuote,
   IconShuffle,
   IconSpeaker,
   IconSpeakerLow,
 } from '../icons';
 import { useDesktop } from '../useMedia';
 import { LikedBy } from './LikedBy';
-import { LyricLine, LyricsView, useLyrics } from './Lyrics';
+import { LyricsView, useLyrics } from './Lyrics';
 import { Scrubber } from './Scrubber';
 
-type View = 'cover' | 'lyrics' | 'comments';
+type View = 'cover' | 'lyrics';
 type Panel = 'queue' | 'about' | 'lyrics';
 
 export function usePlayerColors(track?: Track) {
@@ -121,32 +119,6 @@ function PanelBody({ panel, track, lyrics }: { panel: Panel; track: Track; lyric
   }
 }
 
-function PanelTab({ icon, label, active, onClick }: { icon: ReactNode; label: ReactNode; active: boolean; onClick: () => void }) {
-  return (
-    <button className={`pl-tab glass glass-press ${active ? 'on' : ''}`} onClick={onClick}>
-      {icon}
-      <span className="pl-tab-label">{label}</span>
-      <IconChevronDown size={13} className="pl-tab-chevron" />
-    </button>
-  );
-}
-
-function PanelTabs({ panel, onToggle, lyrics }: { panel: Panel | null; onToggle: (p: Panel) => void; lyrics: Lyrics | null | undefined }) {
-  const t = useT();
-  return (
-    <div className="pl-tabs">
-      <PanelTab icon={<IconQueue size={15} />} label={t('queue')} active={panel === 'queue'} onClick={() => onToggle('queue')} />
-      <PanelTab icon={<IconMusic size={15} />} label={t('aboutTrack')} active={panel === 'about'} onClick={() => onToggle('about')} />
-      <PanelTab
-        icon={<IconQuote size={15} />}
-        label={lyrics?.synced ? <LyricLine lyrics={lyrics} fallback={t('lyrics')} /> : t('lyrics')}
-        active={panel === 'lyrics'}
-        onClick={() => onToggle('lyrics')}
-      />
-    </div>
-  );
-}
-
 export function LikeButton({ track, className }: { track: Track; className: string }) {
   const t = useT();
   const liked = useLibrary((s) => s.likes.some((x) => x.key === track.key));
@@ -182,17 +154,6 @@ function TrackActions({ track, className }: { track: Track; className: string })
   );
 }
 
-/** Desktop: actions floating on the right of the cover. */
-function Rail({ track }: { track: Track }) {
-  return (
-    <div className="pl-rail glass">
-      <LikeButton track={track} className="pl-rail-btn" />
-      <TrackActions track={track} className="pl-rail-btn" />
-    </div>
-  );
-}
-
-/** Desktop comments over the cover: a header with the count, the thread, and the composer pinned at the bottom. */
 function CommentsView() {
   const t = useT();
   const track = usePlayer((s) => s.queue[s.index]);
@@ -208,7 +169,6 @@ function CommentsView() {
   );
 }
 
-/** The cover card: artwork, the action rail, and the Up next / About / Lyrics panels over it. */
 /** iOS 26 style volume: a vertical capsule that fills from the bottom; drag up or down. */
 function VolumePill() {
   const t = useT();
@@ -260,15 +220,12 @@ interface StageProps {
   track: Track;
   lyrics: Lyrics | null | undefined;
   view: View;
-  panel: Panel | null;
-  onToggle: (p: Panel) => void;
   onSwipeDown?: (e: React.PointerEvent) => void;
 }
 
-function Stage({ track, lyrics, view, panel, onToggle, onSwipeDown }: StageProps) {
+function Stage({ track, lyrics, view, onSwipeDown }: StageProps) {
   const playing = usePlayer((s) => s.playing);
   const lastTap = useRef(0);
-  const desktop = useDesktop();
   const rate = usePlayer((s) => s.rate);
   const x = useMotionValue(0);
   const gesture = useRef<{ x: number; y: number; axis: 'x' | 'y' | null } | null>(null);
@@ -286,10 +243,6 @@ function Stage({ track, lyrics, view, panel, onToggle, onSwipeDown }: StageProps
     switch (view) {
       case 'lyrics':
         return <LyricsView lyrics={lyrics} className="pl-lyrics big" />;
-      case 'comments':
-        return (
-          <CommentsView />
-        );
       case 'cover':
         return null;
     }
@@ -349,25 +302,10 @@ function Stage({ track, lyrics, view, panel, onToggle, onSwipeDown }: StageProps
       {body && <div className={view === 'lyrics' ? 'pl-overlay pl-lyrics-overlay' : 'pl-overlay'}>{body}</div>}
       {view === 'cover' && (
         <>
-          <div className="pl-speed">
-            <SpeedControl rate={rate} />
-          </div>
-          {!desktop && <VolumePill />}
-          {desktop && <Rail track={track} />}
-          <AnimatePresence>
-            {panel && (
-              <motion.div
-                className="pl-panel"
-                initial={{ y: 24, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ y: 24, opacity: 0 }}
-                transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-              >
-                <PanelBody panel={panel} track={track} lyrics={lyrics} />
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {desktop && <PanelTabs panel={panel} onToggle={onToggle} lyrics={lyrics} />}
+          {onSwipeDown && <>
+            <div className="pl-speed"><SpeedControl rate={rate} /></div>
+            <VolumePill />
+          </>}
         </>
       )}
     </div>
@@ -442,16 +380,9 @@ export function Player() {
   const desktop = useDesktop();
   const open = useUi((s) => s.open);
   const [view, setView] = useState<View>('cover');
-  const [panel, setPanel] = useState<Panel | null>(null);
+  const [desktopPanel, setDesktopPanel] = useState<Panel | 'comments'>('queue');
+  const rate = usePlayer((s) => s.rate);
   const ru = useLang() === 'ru';
-  const togglePanel = (p: Panel) => {
-    if (p === 'queue') {
-      setPanel(null);
-      open({ type: 'queue' });
-      return;
-    }
-    setPanel((cur) => (cur === p ? null : p));
-  };
   const { items: comments } = useComments(expanded ? track?.key : undefined);
   const lyrics = useLyrics(expanded ? track : undefined);
   const colors = usePlayerColors(track);
@@ -467,7 +398,7 @@ export function Player() {
     if (info.offset.y > 140 || info.velocity.y > 700) close();
   };
 
-  const showComments = () => (desktop ? setView('comments') : open({ type: 'comments' }));
+  const showComments = () => open({ type: 'comments' });
   const commentsButton = (
     <button className="pl-btn comment-btn" aria-label={t('comments')} onClick={showComments}>
       <PlayerActionIcon src={commentsIcon} />
@@ -483,7 +414,7 @@ export function Player() {
           role="dialog"
           aria-modal="true"
           aria-label={ru ? 'Сейчас играет' : 'Now playing'}
-          className={`fullplayer ${desktop ? "" : "phone-player"}`}
+          className={`fullplayer ${desktop ? "desktop-fullplayer" : "phone-player"}`}
           style={{ '--p-accent': colors.accent, '--p-deep': colors.deep } as React.CSSProperties}
           initial={{ y: '100%' }}
           animate={{ y: 0 }}
@@ -510,52 +441,71 @@ export function Player() {
             </button>
           </header>
 
-          <Stage
-            track={track}
-            lyrics={lyrics}
-            view={view}
-            panel={panel}
-            onToggle={togglePanel}
-            onSwipeDown={desktop ? undefined : (e) => dragControls.start(e)}
-          />
+          {desktop ? (
+            <div className="desktop-player-layout">
+              <section className="desktop-player-deck">
+                <Stage track={track} view="cover" lyrics={lyrics} />
+                <footer className="pl-bar desktop-player-transport">
+                  <Scrubber />
+                  <PlaybackControls />
+                  <div className="desktop-player-levels">
+                    <SpeedControl rate={rate} />
+                    <Volume />
+                  </div>
+                </footer>
+              </section>
 
-
-          <div className="pl-meta">
-            {desktop && (
-              <Segmented
-                value={view}
-                onChange={setView}
-                options={[
-                  { value: 'cover', label: t('playerCover') },
-                  { value: 'lyrics', label: t('lyrics') },
-                  { value: 'comments', label: `${t('comments')}${comments.length ? ` · ${comments.length}` : ''}` },
-                ]}
-              />
-            )}
-            <div className="pl-title">
-              <Marquee text={track.title} />
-              <button className="pl-sub link" onClick={(e) => goToArtist(track, e.currentTarget.getBoundingClientRect())}>
-                {track.artist}
-              </button>
+              <section className="desktop-player-details">
+                <header className="desktop-player-track">
+                  <div className="pl-title">
+                    <h1>{track.title}</h1>
+                    <button className="pl-sub link" onClick={(event) => goToArtist(track, event.currentTarget.getBoundingClientRect())}>{track.artist}</button>
+                  </div>
+                  <LikeButton track={track} className="pl-btn" />
+                </header>
+                <div className="desktop-player-actions">
+                  <TrackActions track={track} className="icon-button" />
+                  <button className="icon-button" aria-label={t('equalizer')} onClick={() => open({ type: 'equalizer' })}><PlayerActionIcon src={equalizerIcon} /></button>
+                  <DownloadTrack track={track} icon={downloadIcon} />
+                  <button className="icon-button" aria-label={t('share')} onClick={() => shareTrack(track, t('copied'))}><PlayerActionIcon src={shareIcon} /></button>
+                </div>
+                <div className="desktop-player-panel">
+                  <Segmented value={desktopPanel} onChange={setDesktopPanel} options={[
+                    { value: 'queue', label: t('queue') },
+                    { value: 'lyrics', label: t('lyrics') },
+                    { value: 'comments', label: `${t('comments')}${comments.length ? ` · ${comments.length}` : ''}` },
+                    { value: 'about', label: t('aboutTrack') },
+                  ]} />
+                  <div className="desktop-player-panel-content" key={desktopPanel}>
+                    {desktopPanel === 'comments' ? <CommentsView /> : <PanelBody panel={desktopPanel} track={track} lyrics={lyrics} />}
+                  </div>
+                </div>
+              </section>
             </div>
-            {desktop ? <Volume /> : <LikeButton track={track} className="pl-btn" />}
-          </div>
-
-          <footer className="pl-bar">
-            <Scrubber />
-            <PlaybackControls />
-            <div className="player-tools">
-              <button className="icon-button" aria-label={t('queue')} onClick={() => open({ type: 'queue' })}><IconQueue size={19} /></button>
-              <button className="icon-button" aria-label={t('equalizer')} onClick={() => open({ type: 'equalizer' })}><PlayerActionIcon src={equalizerIcon} /></button>
-              <DownloadTrack track={track} icon={downloadIcon} />
-              <button className="icon-button" aria-label={t('lyrics')} aria-pressed={view === 'lyrics'} onClick={() => {
-                setPanel(null);
-                setView(view === 'lyrics' ? 'cover' : 'lyrics');
-              }}><PlayerActionIcon src={lyricsIcon} /></button>
-              {commentsButton}
-              <button className="icon-button" aria-label={t('share')} onClick={() => shareTrack(track, t('copied'))}><PlayerActionIcon src={shareIcon} /></button>
-            </div>
-          </footer>
+          ) : (
+            <>
+              <Stage track={track} lyrics={lyrics} view={view} onSwipeDown={(event) => dragControls.start(event)} />
+              <div className="pl-meta">
+                <div className="pl-title">
+                  <Marquee text={track.title} />
+                  <button className="pl-sub link" onClick={(event) => goToArtist(track, event.currentTarget.getBoundingClientRect())}>{track.artist}</button>
+                </div>
+                <LikeButton track={track} className="pl-btn" />
+              </div>
+              <footer className="pl-bar">
+                <Scrubber />
+                <PlaybackControls />
+                <div className="player-tools">
+                  <button className="icon-button" aria-label={t('queue')} onClick={() => open({ type: 'queue' })}><IconQueue size={19} /></button>
+                  <button className="icon-button" aria-label={t('equalizer')} onClick={() => open({ type: 'equalizer' })}><PlayerActionIcon src={equalizerIcon} /></button>
+                  <DownloadTrack track={track} icon={downloadIcon} />
+                  <button className="icon-button" aria-label={t('lyrics')} aria-pressed={view === 'lyrics'} onClick={() => setView(view === 'lyrics' ? 'cover' : 'lyrics')}><PlayerActionIcon src={lyricsIcon} /></button>
+                  {commentsButton}
+                  <button className="icon-button" aria-label={t('share')} onClick={() => shareTrack(track, t('copied'))}><PlayerActionIcon src={shareIcon} /></button>
+                </div>
+              </footer>
+            </>
+          )}
         </motion.div>
       )}
     </AnimatePresence>
