@@ -56,8 +56,8 @@
 
 :is(.sonara-shell, .sheet) :is(button.glass-icon, .btn.glass, .pl-tab.glass, .speed-chip.glass, .segmented.glass),
 :where(.sheet, .alert, .menu, .why-sheet, .toast, .update-notice).glass {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 :is(.sonara-shell, .sheet) :is(button.glass-icon, .btn.glass, .pl-tab.glass, .speed-chip.glass, .segmented.glass)::before,
 :is(.sonara-shell, .sheet) :is(button.glass-icon, .btn.glass, .pl-tab.glass, .speed-chip.glass, .segmented.glass) > .lg-layer,
@@ -72,7 +72,8 @@
 :is(.sonara-shell, .sheet) .segmented .seg.on { color: #141518; }
 
 :where(body) :is(.sheet.glass, .alert.glass, .menu.glass, .why-sheet.glass, .toast.glass, .update-notice.glass) {
-  background: var(--dialog-surface);
+  /* The glass renderer otherwise clears the background of registered surfaces. */
+  background: var(--dialog-surface) !important;
   box-shadow: 0 16px 48px #0005;
   border: 1px solid var(--control-edge);
 }
