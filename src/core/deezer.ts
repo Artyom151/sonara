@@ -1,4 +1,4 @@
-import type { ArtistPage, Fetcher, Playlist, Track } from './types';
+import type { ArtistPage, ArtistRef, Fetcher, Playlist, Track } from './types';
 
 /**
  * Deezer's public catalogue API (https://api.deezer.com, no key): search, charts, playlists.
@@ -13,6 +13,7 @@ const API = 'https://api.deezer.com';
  */
 export interface DeezerLib {
   searchTracks(q: string): Promise<{ data?: any[] }>;
+  searchAlbums?(q: string): Promise<{ data?: any[] }>;
   searchArtists(q: string): Promise<{ data?: any[] }>;
   searchPlaylists(q: string): Promise<{ data?: any[] }>;
   getArtist(id: number): Promise<any>;
@@ -71,6 +72,23 @@ export class Deezer {
         url: p.link,
       }),
     );
+  }
+
+  async searchAlbums(q: string): Promise<Playlist[]> {
+    const { data = [] } = this.lib?.searchAlbums
+      ? await this.lib.searchAlbums(q)
+      : await this.get(`/search/album?q=${encodeURIComponent(q)}&limit=12`);
+    return data.slice(0, 12).map(this.mapAlbum);
+  }
+
+  async searchArtists(q: string): Promise<(ArtistRef & { picture?: string })[]> {
+    const j = this.lib ? await this.lib.searchArtists(q) : await this.get(`/search/artist?q=${encodeURIComponent(q)}&limit=12`);
+    return (j.data ?? []).slice(0, 12).map((artist: { id: number; name: string; picture_medium?: string }) => ({
+      id: String(artist.id),
+      source: 'deezer',
+      name: artist.name,
+      picture: artist.picture_medium,
+    }));
   }
 
   async chart(): Promise<Track[]> {

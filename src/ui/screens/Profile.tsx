@@ -1,116 +1,82 @@
-import { motion } from 'motion/react';
 import { useAccount } from '../../account/store';
 import { useLibrary } from '../../store/library';
-import { LOOK_GRADIENTS, useLook } from '../../store/look';
-import { ProfileBanner } from '../components/BannerMedia';
-import { RecentTiles } from '../components/Featured';
+import { usePlayer } from '../../store/player';
 import { useUi } from '../../store/ui';
+import { LibraryRow } from './Likes';
+import { PlaylistCover } from '../components/MixCover';
+import { RecentTiles } from '../components/Featured';
 import { Avatar } from '../components/Avatar';
-import { useT } from '../i18n';
-import { IconChevronRight, IconGear, IconPencil, IconPerson } from '../icons';
+import { useLang, useT } from '../i18n';
+import { IconChevronRight, IconGear, IconPlay, IconShare } from '../icons';
+import { toast } from '../components/Toast';
 
 export function Profile() {
   const t = useT();
-  const { status, profile, mode } = useAccount();
+  const ru = useLang() === 'ru';
+  const user = useAccount((s) => s.status === 'signedIn' ? s.profile : null);
   const likes = useLibrary((s) => s.likes.length);
-  const playlists = useLibrary((s) => s.playlists.length);
-  const recent = useLibrary((s) => s.recent);
+  const playlists = useLibrary((s) => s.playlists);
+  const recent = useLibrary((s) => s.recent.length);
   const push = useUi((s) => s.push);
   const open = useUi((s) => s.open);
-  const { background, frame } = useLook();
-  const artwork = recent[0]?.artworkLarge ?? recent[0]?.artwork;
-  const bg = background === 'artwork' ? (artwork ? `url("${artwork}")` : null) : null;
-  const bgGradient = background === 'artwork' ? null : LOOK_GRADIENTS[background % LOOK_GRADIENTS.length];
-
+  const library = (liked: boolean) => useUi.setState((s) => ({
+    tab: 'likes',
+    libraryTab: 'playlists',
+    stacks: { ...s.stacks, likes: liked ? [{ name: 'liked' }] : [] },
+  }));
+  const share = async () => {
+    if (!user) return;
+    const text = `${user.displayName} (@${user.username}) · Sonara`;
+    try {
+      if (navigator.share) await navigator.share({ title: user.displayName, text });
+      else {
+        await navigator.clipboard.writeText(text);
+        toast(ru ? 'Имя профиля скопировано' : 'Profile name copied');
+      }
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') toast(ru ? 'Не удалось поделиться профилем' : 'Could not share profile');
+    }
+  };
   return (
-    <div className="screen profile-page">
-      <div className="profile-bg" aria-hidden style={bg ? { backgroundImage: bg } : { background: `linear-gradient(180deg, ${(bgGradient ?? LOOK_GRADIENTS[0]).from}, ${(bgGradient ?? LOOK_GRADIENTS[0]).to})` }} />
-      <ProfileBanner>
-        <button className="profile-gear glass glass-icon glass-press" aria-label={t('settings')} onClick={() => push({ name: 'settings' })}>
-          <IconGear size={20} />
-        </button>
-      </ProfileBanner>
-
-      {status === 'signedIn' && profile ? (
-        <div className="profile-head">
-          <motion.div initial={{ scale: 0.8, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 22 }}>
-            <div className={`profile-frame frame-${frame}`}>
-              <Avatar avatar={profile.avatar} name={profile.displayName} size={104} className="profile-avatar" />
-            </div>
-          </motion.div>
-          <h1 className="profile-name">{profile.displayName}</h1>
-          <div className="profile-username">
-            @{profile.username}
-            <span className={`mode-pill ${mode}`}>{mode === 'supabase' ? t('modeCloud') : t('modeLocal')}</span>
-          </div>
-          <div className="profile-actions">
-            <button className="btn tonal small" onClick={() => open({ type: 'editProfile' })}>
-              <IconPencil size={15} />
-              <span>{t('editProfile')}</span>
-            </button>
-            <button className="btn tonal small" onClick={() => open({ type: 'look' })}>
-              <span>{t('appearance')}</span>
-            </button>
-            <button className="btn tonal small" onClick={() => open({ type: 'together' })}>
-              <span>{t('together')}</span>
-            </button>
-          </div>
+    <div className="screen sonara-page profile-screen">
+      <header className="profile-header">
+        <button className="icon-button profile-settings" aria-label={t('settings')} onClick={() => push({ name: 'settings' })}><IconGear size={23} /></button>
+        <Avatar avatar={user?.avatar} name={user?.displayName || t('listener')} size={112} />
+        <h1>{user?.displayName || t('listener')}</h1>
+        {user && <p className="profile-handle">@{user.username}</p>}
+        {user?.bio && <p className="profile-bio">{user.bio}</p>}
+        <div className="profile-counts">
+          <button onClick={() => library(false)}><b>{playlists.length}</b><small>{t('playlists')}</small></button>
+          <button onClick={() => library(true)}><b>{likes}</b><small>{t('likedSongs')}</small></button>
+          <button onClick={() => push({ name: 'recent' })}><b>{recent}</b><small>{t('played')}</small></button>
         </div>
-      ) : (
-        <motion.div className="signin-card glass" initial={{ scale: 0.96, y: 14 }} animate={{ scale: 1, y: 0 }}>
-          <div>
-            <span className="signin-icon">
-              <IconPerson size={30} filled />
-            </span>
-            <h2>{t('signInTitle')}</h2>
-            <p>{t('signInPitch')}</p>
-            <div className="signin-actions">
-              <button className="btn primary" onClick={() => open({ type: 'auth', tab: 'signIn' })}>
-                <span>{t('signIn')}</span>
-              </button>
-              <button className="btn tonal" onClick={() => open({ type: 'auth', tab: 'signUp' })}>
-                <span>{t('signUp')}</span>
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      <div className="stats">
-        <div className="stat glass">
-          <div>
-            <b>{likes}</b>
-            <small>{t('liked')}</small>
-          </div>
+        <div className="profile-buttons">
+          <button className="filter-chip" onClick={() => open(user ? { type: 'editProfile' } : { type: 'auth', tab: 'signIn' })}>{user ? t('editProfile') : t('signIn')}</button>
+          {user ? <button className="icon-button" aria-label={t('share')} onClick={() => void share()}><IconShare size={20} /></button> : <button className="filter-chip" onClick={() => open({ type: 'auth', tab: 'signUp' })}>{t('signUp')}</button>}
         </div>
-        <div className="stat glass">
-          <div>
-            <b>{playlists}</b>
-            <small>{t('created')}</small>
-          </div>
-        </div>
-        <div className="stat glass">
-          <div>
-            <b>{recent.length}</b>
-            <small>{t('played')}</small>
-          </div>
-        </div>
-      </div>
-      <button className="stats-entry glass glass-press" onClick={() => push({ name: 'stats' })}>
-        <span>{t('statsTitle')}</span>
-        <IconChevronRight size={18} />
-      </button>
-      {recent.length > 0 && (
-        <section className="section">
-          <div className="section-head">
-            <h2>{t('recentlyPlayed')}</h2>
-            <button className="see-all" onClick={() => push({ name: 'recent' })}>
-              {t('seeAll')}
-            </button>
-          </div>
-          <RecentTiles title={t('recentlyPlayed')} />
-        </section>
-      )}
+      </header>
+      {!!playlists.length && <section>
+        <header className="content-heading"><h2>{t('yourPlaylists')}</h2></header>
+        {playlists.map((playlist) => <LibraryRow
+          key={playlist.id}
+          art={<PlaylistCover p={playlist} />}
+          title={playlist.title}
+          sub={`${playlist.tracks.length} ${t('tracks')}`}
+          onClick={() => push({ name: 'local', id: playlist.id })}
+          action={<button className="icon-button" disabled={!playlist.tracks.length} aria-label={`${t('play')} · ${playlist.title}`} onClick={() => usePlayer.getState().playQueue(playlist.tracks, 0, { title: playlist.title, id: playlist.id })}><IconPlay size={17} /></button>}
+        />)}
+      </section>}
+      {!!recent && <section>
+        <header className="content-heading"><h2>{t('recentlyPlayed')}</h2><button className="icon-button" aria-label={t('seeAll')} onClick={() => push({ name: 'recent' })}><IconChevronRight size={17} /></button></header>
+        <RecentTiles title={t('recentlyPlayed')} />
+      </section>}
+      <section className="profile-links">
+        <button onClick={() => push({ name: 'stats' })}>{t('statsTitle')}<IconChevronRight size={16} /></button>
+        {user && <>
+          <button onClick={() => open({ type: 'look' })}>{t('appearance')}<IconChevronRight size={16} /></button>
+          <button onClick={() => open({ type: 'together' })}>{t('together')}<IconChevronRight size={16} /></button>
+        </>}
+      </section>
     </div>
   );
 }

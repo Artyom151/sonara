@@ -51,14 +51,21 @@ export function TrackRow({
   const open = useUi((s) => s.open);
   const isCurrent = current === track.key;
 
+  const activate = () => {
+    if (isCurrent) usePlayer.getState().setExpanded(true);
+    else usePlayer.getState().playQueue(list, index, context);
+  };
+
   return (
     <div
       role="button"
       tabIndex={0}
       className={`track-row ${isCurrent ? 'playing' : ''} ${disliked ? 'disliked' : ''}`}
-      onClick={() => {
-        if (isCurrent) return usePlayer.getState().setExpanded(true);
-        usePlayer.getState().playQueue(list, index, context);
+      onClick={activate}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+        event.preventDefault();
+        activate();
       }}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -100,7 +107,7 @@ export function TrackRow({
 
 export function TrackList({ tracks, context, numbered, playlistId, meta }: { tracks: Track[]; context: QueueContext; numbered?: boolean; playlistId?: string; meta?: 'duration' | 'plays' }) {
   return (
-    <div>
+    <div className={tracks.length > 40 ? "long-track-list" : undefined}>
       {tracks.map((t, i) => (
         <TrackRow key={`${t.key}-${i}`} track={t} list={tracks} index={i} context={context} numbered={numbered} playlistId={playlistId} meta={meta} />
       ))}

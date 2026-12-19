@@ -7,6 +7,8 @@ import './styles/extra.css';
 import './styles/desktop.css';
 import './styles/wave.css';
 import './styles/account.css';
+import '@fontsource-variable/unbounded';
+import './styles/mobile.css';
 import './player/engine';
 import './player/equalizer';
 import './platform/dpi';

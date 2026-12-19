@@ -24,6 +24,20 @@ const settle = async <T>(p: Promise<T>, fallback: T): Promise<T> => {
   }
 };
 
+async function withCatalogDeadline<T>(request: Promise<T>, ms = 8000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      request,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('Music catalog request timed out')), ms);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Interleave two lists so mixed results feel balanced. */
 const interleave = <T>(a: T[], b: T[]) => {
   const out: T[] = [];
@@ -163,14 +177,15 @@ export function createCoreApi(
       const useDz = opts.sources?.deezer ?? true;
       const useYm = (opts.sources?.yandex ?? true) && ymOwn.hasToken;
       const [scHome, youtube, deezer, yandex] = await Promise.all([
-        useSc ? settle(sc.home(), { trending: [], mixes: [] }) : { trending: [], mixes: [] },
-        useYt ? settle(yt.trending(opts.youtubeApiKey, opts.region), []) : [],
-        useDz ? settle(dz.chart(), []) : [],
-        useYm ? settle(Promise.all([ymOwn.likes(), settle(ymOwn.myPlaylists(), [])]).then(([l, ps]) => [l, ...ps]), []) : [],
+        useSc ? settle(withCatalogDeadline(sc.home()), { trending: [], mixes: [] }) : { trending: [], mixes: [] },
+        useYt ? settle(withCatalogDeadline(yt.trending(opts.youtubeApiKey, opts.region)), []) : [],
+        useDz ? settle(withCatalogDeadline(dz.chart()), []) : [],
+        useYm ? settle(withCatalogDeadline(Promise.all([ymOwn.likes(), settle(ymOwn.myPlaylists(), [])])
+          .then(([likes, playlists]) => [likes, ...playlists])), []) : [],
       ]);
       let picks: Track[] = [];
       if (useSc && scHome.trending[0]) {
-        const top = await settle(sc.systemPlaylist(scHome.trending[0].urn), null as Playlist | null);
+        const top = await settle(withCatalogDeadline(sc.systemPlaylist(scHome.trending[0].urn), 4000), null);
         picks = top?.tracks?.slice(0, 12) ?? [];
       }
       return { ...scHome, picks, youtube, deezer, yandex };
@@ -188,16 +203,39 @@ export function createCoreApi(
       const useYt = (source === 'all' || source === 'youtube') && (opts.sources?.youtube ?? true);
       const useDz = (source === 'all' || source === 'deezer') && (opts.sources?.deezer ?? true);
       const useYm = (source === 'all' || source === 'yandex') && (opts.sources?.yandex ?? true);
-      const [st, sp, yv, yp, dt, dp, ymt] = await Promise.all([
-        useSc ? settle(sc.search(q), []) : [],
-        useSc ? settle(sc.searchPlaylists(q), []) : [],
-        useYt ? settle(yt.search(q, opts.youtubeApiKey), []) : [],
-        useYt && source === 'youtube' ? settle(yt.searchPlaylists(q), []) : [],
-        useDz ? settle(dz.search(q), []) : [],
-        useDz ? settle(dz.searchPlaylists(q), []) : [],
-        useYm ? settle(ym.search(q), []) : [],
+      const requests = [
+        useSc && (() => sc.search(q)),
+        useSc && (() => sc.searchPlaylists(q)),
+        useYt && (() => yt.search(q, opts.youtubeApiKey)),
+        useYt && (() => yt.searchPlaylists(q)),
+        useDz && (() => dz.search(q)),
+        useDz && (() => dz.searchPlaylists(q)),
+        useYm && (() => ym.search(q)),
+        useDz && (() => dz.searchAlbums(q)),
+        useDz && (() => dz.searchArtists(q)),
+      ] as const;
+      const run = <T>(request: false | (() => Promise<T[]>)) => {
+        if (!request) return Promise.resolve([]);
+        const result = request();
+        return source === 'all' ? withCatalogDeadline(result) : result;
+      };
+      const [st, sp, yv, yp, dt, dp, ymt, albums, artists] = await Promise.allSettled([
+        run(requests[0]), run(requests[1]), run(requests[2]),
+        run(requests[3]), run(requests[4]), run(requests[5]),
+        run(requests[6]), run(requests[7]), run(requests[8]),
       ]);
-      return { tracks: interleave(interleave(interleave(st, yv), dt), ymt), playlists: interleave(interleave(sp, yp), dp) };
+      const results = [st, sp, yv, yp, dt, dp, ymt, albums, artists];
+      const firstError = results.find((result) => result.status === 'rejected');
+      const anyAvailable = results.some((result, index) => requests[index] && result.status === 'fulfilled');
+      const error = !anyAvailable && firstError ? String(firstError.reason?.message ?? firstError.reason) : undefined;
+      const value = <T>(result: PromiseSettledResult<T[]>) => result.status === 'fulfilled' ? result.value : [];
+      return {
+        tracks: interleave(interleave(interleave(value(st), value(yv)), value(dt)), value(ymt)),
+        playlists: interleave(interleave(value(sp), value(yp)), value(dp)),
+        albums: value(albums),
+        artists: value(artists),
+        ...(error ? { catalogError: error } : {}),
+      };
     },
 
     tagTracks: (tag) => settle(sc.tagTracks(tag), []),

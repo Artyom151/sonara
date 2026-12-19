@@ -9,7 +9,7 @@ const dir = join(dirname(require.resolve('framework7-icons/package.json')), 'svg
 // Export name -> [outline glyph, filled glyph?]
 const map = {
   IconHome: ['house', 'house_fill'],
-  IconSearch: ['search'],
+  IconSearch: ['search', 'search_circle_fill'],
   IconHeart: ['heart', 'heart_fill'],
   IconPerson: ['person', 'person_fill'],
   IconChevronDown: ['chevron_down'],
@@ -60,6 +60,10 @@ const map = {
   IconCar: ['car_fill'],
   IconSpeakerBox: ['hifispeaker', 'hifispeaker_fill'],
   IconLink: ['link'],
+  IconBooks: ['square_split_2x1', 'square_split_2x1_fill'],
+  IconBell: ['bell'],
+  IconSliders: ['slider_horizontal_3'],
+  IconArrowRight: ['arrow_right'],
   IconShield: ['shield_lefthalf_fill'],
 };
 

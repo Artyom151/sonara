@@ -1,65 +1,68 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type PointerEvent } from 'react';
 import { seek } from '../../player/engine';
 import { usePlayer } from '../../store/player';
-import { fmtTime } from '../i18n';
+import { fmtTime, useLang } from '../i18n';
 
-/** The progress line; drag or click to seek. `compact` hides the times under it. */
 export function Scrubber({ compact }: { compact?: boolean }) {
   const position = usePlayer((s) => s.position);
   const duration = usePlayer((s) => s.duration);
-  const buffered = usePlayer((s) => s.buffered);
+  const ru = useLang() === 'ru';
+  const pointer = useRef<number | null>(null);
   const [drag, setDrag] = useState<number | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  const pos = drag ?? position;
-  const pct = duration ? Math.min(100, (pos / duration) * 100) : 0;
-  const at = (x: number) => {
-    const r = ref.current!.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (x - r.left) / r.width)) * duration;
+  const pos = Math.min(duration, Math.max(0, drag ?? position));
+  const pct = duration > 0 ? pos / duration : 0;
+  const timeAt = (event: PointerEvent<HTMLInputElement>) => {
+    const { left, width } = event.currentTarget.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (event.clientX - left) / width)) * duration;
+  };
+  const cancel = () => {
+    pointer.current = null;
+    setDrag(null);
   };
   return (
-    <div>
-      <div
-        ref={ref}
-        className={`scrub ${drag != null ? 'active' : ''}`}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          e.currentTarget.setPointerCapture(e.pointerId);
-          setDrag(at(e.clientX));
-        }}
-        onPointerMove={(e) => drag != null && setDrag(at(e.clientX))}
-        onPointerUp={() => {
-          if (drag != null) seek(drag);
-          setDrag(null);
-        }}
-        onPointerCancel={() => setDrag(null)}
-      >
-        <div className="scrub-track">
-          <div className="scrub-buffer" style={{ width: `${duration ? (buffered / duration) * 100 : 0}%` }} />
-          <div className="scrub-fill" style={{ width: `${pct}%` }} />
-        </div>
-        {drag != null && (
-          <span className="scrub-bubble" style={{ left: `${pct}%` }}>
-            {fmtTime(drag)}
-          </span>
-        )}
+    <div className="progress">
+      <div className="progress-control">
+        <span aria-hidden><i style={{ transform: `scaleX(${pct})` }} /></span>
+        <input
+          type="range"
+          min={0}
+          max={duration || 1}
+          step={0.1}
+          value={pos}
+          disabled={!duration}
+          aria-label={ru ? 'Позиция воспроизведения' : 'Playback position'}
+          aria-valuetext={fmtTime(pos)}
+          onPointerDown={(event) => {
+            if (event.button !== 0 || !duration) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.focus();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            pointer.current = event.pointerId;
+            setDrag(timeAt(event));
+          }}
+          onPointerMove={(event) => {
+            if (pointer.current === event.pointerId) setDrag(timeAt(event));
+          }}
+          onPointerUp={(event) => {
+            if (pointer.current !== event.pointerId) return;
+            seek(timeAt(event));
+            cancel();
+          }}
+          onPointerCancel={cancel}
+          onLostPointerCapture={cancel}
+          onChange={(event) => {
+            if (pointer.current === null) seek(event.currentTarget.valueAsNumber);
+          }}
+        />
       </div>
-      {!compact && (
-        <div className="times">
-          <span>{fmtTime(pos)}</span>
-          <span>{fmtTime(duration)}</span>
-        </div>
-      )}
+      {!compact && <div className="progress-times"><span>{fmtTime(pos)}</span><span>{fmtTime(duration)}</span></div>}
     </div>
   );
 }
 
-/** Position / duration in monospaced digits; its own component so time updates re-render only this. */
 export function TimeCode() {
   const position = usePlayer((s) => Math.floor(s.position));
   const duration = usePlayer((s) => Math.floor(s.duration));
-  return (
-    <span className="timecode">
-      {fmtTime(position)} <i>/</i> {fmtTime(duration)}
-    </span>
-  );
+  return <span className="timecode">{fmtTime(position)} <i>/</i> {fmtTime(duration)}</span>;
 }

@@ -1,13 +1,11 @@
 // Writes the logo as SVG sources for web, Tauri and Android (incl. monochrome themed icon).
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
-// Minimal mark: open ring + one dot in the gap (sonar ping). Keep in sync with src/ui/components/Brand.tsx.
-const RING = 'M 74.67 46.48 A 22 22 0 1 1 61.52 33.33';
-const DOT = '<circle cx="69.56" cy="38.44" r="4.5" fill="#fff"/>';
+const mark = readFileSync(new URL('../public/mark.svg', import.meta.url), 'utf8')
+  .replace(/^<svg[^>]*>|<\/svg>\s*$/g, '').trim();
 const full = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
 <rect width="108" height="108" rx="28" fill="#0b0b0c"/>
-<path d="${RING}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
-${DOT}
+<g transform="translate(22 22) scale(1.333333)">${mark}</g>
 </svg>
 `;
 mkdirSync('public', { recursive: true });
