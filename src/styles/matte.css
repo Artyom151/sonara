@@ -22,7 +22,7 @@
 }
 
 :is(.sonara-shell, .sheet, .alert, .why-sheet) .btn.primary,
-.sonara-shell :is(.wave-hero-play, .pl-play, .wave-play, .filter-chip[aria-pressed='true'], .player-tools button[aria-pressed='true']),
+.sonara-shell :is(.wave-hero-play, .pl-play, .wave-play, .filter-chip[aria-pressed='true']),
 .alert .alert-btn.primary {
   background: #fff;
   color: #141518;
@@ -111,4 +111,33 @@
 :is(.sheet, .alert, .menu) button:focus-visible {
   outline: 2px solid #fff;
   outline-offset: -3px;
+}
+
+/* The player's utility row keeps the glyphs centered within their existing touch targets. */
+.sonara-shell .fullplayer .player-tools button {
+  position: relative;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: #d3d4d7;
+}
+.sonara-shell .fullplayer .player-tools button > svg {
+  width: 19px;
+  height: 19px;
+}
+.sonara-shell .fullplayer .player-tools button[aria-pressed='true'],
+.sonara-shell .fullplayer .player-tools button:active { color: #fff; }
+.sonara-shell .fullplayer .player-tools button[aria-pressed='true']:not(:disabled)::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  translate: -50% 0;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (hover: hover) {
+  .sonara-shell .fullplayer .player-tools button:not(:disabled):hover { color: #fff; }
 }
