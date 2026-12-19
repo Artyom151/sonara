@@ -171,9 +171,6 @@ function AppearanceSettings() {
         <Cell noicon label={t('islandPlayer')} hint={t(desktop ? 'islandPlayerHintDesk' : 'islandPlayerHint')}>
           <Toggle checked={s.islandPlayer} onChange={(v) => s.set({ islandPlayer: v })} />
         </Cell>
-        {desktop && <Cell noicon label={t('railSide')}>
-          <Select value={s.railSide} options={[{ value: 'left', label: t('railLeft') }, { value: 'right', label: t('railRight') }]} onChange={(v) => s.set({ railSide: v })} />
-        </Cell>}
       </div>
       <h3>{ru ? 'Анимация и язык' : 'Motion and language'}</h3>
       <div className="group appearance-options">

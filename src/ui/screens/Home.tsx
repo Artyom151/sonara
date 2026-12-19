@@ -79,8 +79,11 @@ export function Home() {
   const push = useUi((s) => s.push);
   const { data, loading, error, reload } = useHome();
   const personal = usePersonalPicks();
-  const picks = unique(personal.personal ? personal.tracks : (data?.picks ?? []));
-  const chart = picks.length || personal.loading ? [] : (data?.deezer?.length ? data.deezer : data?.youtube ?? []);
+  const dislikes = useLibrary((s) => s.dislikes);
+  const sources = useSettings((s) => s.sources);
+  const visible = (tracks: Track[]) => unique(tracks).filter((track) => !dislikes.includes(track.key) && sources[track.source] !== false);
+  const picks = visible(personal.personal ? personal.tracks : (data?.picks ?? []));
+  const chart = picks.length || personal.loading ? [] : visible([...(data?.deezer ?? []), ...(data?.youtube ?? [])]);
 
   return (
     <div className="screen sonara-page home-page">

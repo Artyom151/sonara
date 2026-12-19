@@ -11,8 +11,6 @@ import { Splash } from './components/Brand';
 import { Dock } from './components/Dock';
 import { Modals } from './components/Modals';
 import { Player } from './player/Player';
-import { PlayerBar } from './desktop/PlayerBar';
-import { Rail } from './desktop/Rail';
 import { TitleBar, isMac } from './desktop/TitleBar';
 import { isTauri } from '../platform';
 import { useDesktop } from './useMedia';
@@ -84,10 +82,9 @@ export function App() {
   const desktop = useDesktop();
   const showSplash = useSettings((s) => s.showSplash);
   const island = useSettings((s) => s.islandPlayer);
-  const [playerOpen, setPlayerOpen] = useState(true);
   useEffect(() => {
-    document.documentElement.dataset.island = island ? (desktop ? 'desk' : '1') : '0';
-  }, [island, desktop]);
+    document.documentElement.dataset.island = island ? '1' : '0';
+  }, [island]);
   const [splash, setSplash] = useState(showSplash);
   const done = useCallback(() => setSplash(false), []);
 
@@ -121,24 +118,21 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
     <div
-      className={`app sonara-shell ${desktop ? 'desk' : ''} ${desktop && playerOpen ? 'with-player' : ''} ${isTauri && isMac ? 'mac' : ''}`}
+      className={`app sonara-shell ${desktop ? 'desk' : ''} ${isTauri && isMac ? 'mac' : ''}`}
       onPointerDownCapture={(event) => {
         const target = event.target as HTMLElement;
         if (target.closest('button,[role="button"],[role="switch"],[role="slider"],.seg')) haptic('tap');
       }}
     >
       <ThemeController />
-      {desktop && <TitleBar playerOpen={playerOpen} togglePlayer={() => setPlayerOpen((open) => !open)} />}
-      {desktop && <Rail />}
+      {desktop && <TitleBar />}
       <main className="main">
         {(['home', 'search', 'likes', 'profile'] as Tab[]).map((t) => (
           <TabStack key={t} tab={t} />
         ))}
-        {!desktop && island && <IslandPlayer />}
+        {island && <IslandPlayer desktop={desktop} />}
       </main>
-      {!desktop && <Dock showMini={!island} />}
-      {desktop && playerOpen && <PlayerBar />}
-      {desktop && island && <IslandPlayer desktop />}
+      <Dock showMini={!island} />
       <Player />
       <Modals />
       <Toasts />

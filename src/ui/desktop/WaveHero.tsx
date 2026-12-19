@@ -46,7 +46,7 @@ export function useWavePlaying() {
 
 export function toggleWave(label: string) {
   const p = usePlayer.getState();
-  if (p.context.id === 'wave' && p.queue.length) return p.patch({ playing: !p.playing });
+  if (useWave.getState().active && p.context.id === 'wave' && p.queue.length) return p.patch({ playing: !p.playing });
   startWave(undefined, label);
 }
 

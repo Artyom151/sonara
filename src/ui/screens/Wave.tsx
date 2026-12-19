@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { togglePlay } from '../../player/engine';
 import { rerollWave, startWave, stopWave, useWave } from '../../player/wave';
 import { useLibrary } from '../../store/library';
 import { useSettings } from '../../store/settings';
@@ -23,7 +24,6 @@ import {
   IconRain,
   IconSearch,
   IconShuffle,
-  IconGear,
   IconSparkles,
   IconWind,
 } from '../icons';
@@ -45,64 +45,61 @@ const MOODS: { key: StrKey; query: string; Icon: (p: { size?: number; filled?: b
 export function WaveScreen() {
   const t = useT();
   const pop = useUi((s) => s.pop);
-  const [tuning, setTuning] = useState(false);
   const wave = useWave();
   const colors = useWaveColors();
   const { inWave, playing } = useWavePlaying();
   const queue = usePlayer((s) => s.queue);
   const index = usePlayer((s) => s.index);
-  const artwork = usePlayer((s) => s.queue[s.index]?.artworkLarge ?? s.queue[s.index]?.artwork);
   const current = inWave ? queue[index] : undefined;
-  const start = () => (inWave && queue.length ? usePlayer.getState().patch({ playing: !playing }) : startWave(undefined, t('wave')));
+  const start = () => (wave.active && inWave && queue.length ? togglePlay() : startWave(undefined, t('wave')));
 
   return (
-    <div className="screen wave-screen">
-      <div className="wave-art" aria-hidden style={artwork ? { backgroundImage: `url("${artwork}")` } : undefined} />
+    <div className="screen wave-screen wave-workspace">
       <div className="wave-top">
         <button className="glass glass-icon glass-press" onClick={pop} aria-label={t('back')}>
           <IconChevronDown size={20} />
         </button>
-        <button className="glass glass-icon glass-press" onClick={() => setTuning(true)} aria-label={t('waveTune')} title={t('waveTune')}>
-          <IconGear size={18} />
-        </button>
       </div>
 
-      <div className="wave-hero">
-        <WaveOrb colors={colors} active={playing} size={0.5} className="wave-hero-orb" />
-        <div className="wave-status">
-          {wave.active && <i className={`live-dot ${wave.status === 'loading' ? 'loading' : ''}`} />}
-          <span>{wave.active ? (wave.status === 'loading' ? t('waveBuilding') : t('live')) : t('waveIdle')}</span>
-        </div>
-        <h1>{wave.active ? wave.label : t('wave')}</h1>
-        <p>{current ? `${current.title} · ${current.artist}` : t('waveHint')}</p>
-      </div>
-
-      <div className="wave-controls">
-        <button className="wave-play glass-press" onClick={start} aria-label={playing ? t('pause') : t('play')}>
-          {playing ? <IconPause size={34} /> : <IconPlay size={34} />}
-        </button>
-        {wave.active && (
-          <div className="wave-side">
-            <button className="glass glass-icon glass-press" onClick={() => rerollWave()} aria-label={t('reroll')} title={t('reroll')}>
-              <IconShuffle size={18} />
-            </button>
-            <button className="glass glass-icon glass-press" onClick={stopWave} aria-label={t('stop')} title={t('stop')}>
-              <IconClose size={16} />
-            </button>
+      <div className="wave-workspace-grid">
+        <section className="wave-station">
+          <div className="wave-hero">
+            <WaveOrb colors={colors} active={playing} size={0.5} className="wave-hero-orb" />
+            <div className="wave-status">
+              {wave.active && <i className={`live-dot ${wave.status === 'loading' ? 'loading' : ''}`} />}
+              <span>{wave.active ? (wave.status === 'loading' ? t('waveBuilding') : t('live')) : t('waveIdle')}</span>
+            </div>
+            <h1>{wave.active ? wave.label : t('wave')}</h1>
+            <p>{current ? `${current.title} · ${current.artist}` : t('waveHint')}</p>
           </div>
-        )}
-      </div>
 
-      {tuning && <WaveTuning onClose={() => setTuning(false)} />}
+          <div className="wave-controls">
+            <button className="wave-play glass-press" onClick={start} disabled={wave.status === 'loading'} aria-label={playing ? t('pause') : t('play')}>
+              {playing ? <IconPause size={34} /> : <IconPlay size={34} />}
+            </button>
+            {wave.active && (
+              <div className="wave-side">
+                <button className="glass glass-icon glass-press" onClick={() => rerollWave()} aria-label={t('reroll')} title={t('reroll')}>
+                  <IconShuffle size={18} />
+                </button>
+                <button className="glass glass-icon glass-press" onClick={stopWave} aria-label={t('stop')} title={t('stop')}>
+                  <IconClose size={16} />
+                </button>
+              </div>
+            )}
+          </div>
+
+        </section>
+        <WaveTuning />
+      </div>
     </div>
   );
 }
 
-/** Settings of the wave, in the full-screen player's style: a blurred backdrop, large type, glass cards. */
-function WaveTuning({ onClose }: { onClose: () => void }) {
+/** Tuning and upcoming picks for the current station. */
+function WaveTuning() {
   const t = useT();
   const wave = useWave();
-  const artwork = usePlayer((s) => s.queue[s.index]?.artworkLarge ?? s.queue[s.index]?.artwork);
   const { inWave } = useWavePlaying();
   const queue = usePlayer((s) => s.queue);
   const index = usePlayer((s) => s.index);
@@ -114,16 +111,11 @@ function WaveTuning({ onClose }: { onClose: () => void }) {
     if (!v) return;
     useLibrary.getState().pushSearch(v);
     startWave({ kind: 'query', query: v });
-    onClose();
   };
   return (
-    <div className="wave-tuning">
-      <div className="wave-tuning-bg" aria-hidden style={artwork ? { backgroundImage: `url("${artwork}")` } : undefined} />
+    <section className="wave-tuning wave-workspace-controls">
       <header className="wave-tuning-head">
         <h2>{t('waveTune')}</h2>
-        <button className="glass glass-icon glass-press" onClick={onClose} aria-label={t('close')}>
-          <IconClose size={16} />
-        </button>
       </header>
       <div className="wave-tuning-body">
         <WaveMood />
@@ -147,7 +139,7 @@ function WaveTuning({ onClose }: { onClose: () => void }) {
         <h3 className="wave-section">{t('waveMoods')}</h3>
         <div className="wt-chips">
           {MOODS.map((m) => (
-            <button key={m.key} className="wave-mood-chip glass-press" style={{ ['--mood' as string]: m.color }} onClick={() => { startWave({ kind: 'query', query: m.query }, t(m.key)); onClose(); }}>
+            <button key={m.key} className="wave-mood-chip glass-press" style={{ ['--mood' as string]: m.color }} onClick={() => { startWave({ kind: 'query', query: m.query }, t(m.key)); }}>
               <span>{m.Icon({ size: 16, filled: true })}</span>
               {t(m.key)}
             </button>
@@ -159,7 +151,7 @@ function WaveTuning({ onClose }: { onClose: () => void }) {
           <h3 className="wave-section">{t('browseGenres')}</h3>
           <div className="wt-chips">
             {home.data.trending.slice(0, 12).map((g) => (
-              <button key={g.urn} className="wave-genre-chip glass-press" onClick={() => { startWave({ kind: 'genre', urn: g.urn, title: g.title }); onClose(); }}>
+              <button key={g.urn} className="wave-genre-chip glass-press" onClick={() => { startWave({ kind: 'genre', urn: g.urn, title: g.title }); }}>
                 {g.title}
               </button>
             ))}
@@ -174,7 +166,7 @@ function WaveTuning({ onClose }: { onClose: () => void }) {
           </section>
         )}
       </div>
-    </div>
+    </section>
   );
 }
 
@@ -229,7 +221,7 @@ function WaveMood() {
     <div className="wave-slider">
       <Slider
         value={mood[key]}
-        onChange={(v) => set({ waveMood: { ...mood, [key]: v } })}
+        onChange={(v) => set({ waveMood: { ...useSettings.getState().waveMood, [key]: v } })}
         left={<span className="wave-end">{t(left)}</span>}
         right={<span className="wave-end">{t(right)}</span>}
       />

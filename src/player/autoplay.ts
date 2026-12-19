@@ -43,10 +43,13 @@ export function continueQueue(): Promise<number> {
     lib.likes.filter((t) => seenArtists.has(t.artist.toLowerCase().trim())).slice(0, 8).forEach((t) => mix(profile, features(t), 0.5));
 
     const candidates = await collect(anchors, profile);
-    const queueKeys = new Set(usePlayer.getState().queue.map((t) => t.key));
-    const dislikes = new Set(lib.dislikes);
+    const current = usePlayer.getState();
+    if (current.context !== st.context || current.queue[current.index]?.key !== cur.key) return 0;
+    const queueKeys = new Set(current.queue.map((track) => track.key));
+    const dislikes = new Set(useLibrary.getState().dislikes);
+    const sources = useSettings.getState().sources;
     const recent = new Set(lib.recent.slice(0, 25).map((t) => t.key));
-    const pool = candidates.filter((c) => !queueKeys.has(c.track.key) && !dislikes.has(c.track.key) && !recent.has(c.track.key));
+    const pool = candidates.filter((c) => !queueKeys.has(c.track.key) && !dislikes.has(c.track.key) && !recent.has(c.track.key) && sources[c.track.source] !== false);
     const ctx = makeCtx(played, profile, played.slice(0, 5).map((t) => t.artist.toLowerCase().trim()));
     const chosen = pick(pool, ctx, BATCH).map((c) => c.track);
     if (chosen.length) {

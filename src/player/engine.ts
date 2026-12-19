@@ -328,8 +328,11 @@ audio.addEventListener('ended', async () => {
   const atEnd = st.index + 1 >= st.queue.length && st.repeat === 'off';
   // The Wave refills its own queue (player/wave.ts); other contexts get similar tracks appended
   // when their last track starts (player/autoplay.ts). If that did not finish in time, wait here.
-  if (atEnd && wantsContinuation()) await continueQueue();
-  usePlayer.getState().next(true);
+  if (atEnd && st.context.id === 'wave') await (await import('./wave')).refillWave();
+  else if (atEnd && wantsContinuation()) await continueQueue();
+  const current = usePlayer.getState();
+  if (current.context !== st.context || current.queue[current.index]?.key !== st.queue[st.index]?.key || current.restart !== st.restart || !current.playing) return;
+  current.next(true);
   if (usePlayer.getState().repeat === 'one') {
     audio.currentTime = 0;
     audio.play();

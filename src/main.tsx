@@ -12,6 +12,7 @@ import './styles/mobile.css';
 import './styles/matte.css';
 import './styles/collection-refresh.css';
 import './styles/light.css';
+import './styles/wide-layout.css';
 import './player/engine';
 import './player/equalizer';
 import './platform/dpi';

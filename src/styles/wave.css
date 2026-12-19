@@ -273,8 +273,8 @@
   text-align: center;
 }
 .wave-hero-orb {
-  width: min(72vw, 320px) !important;
-  height: min(72vw, 320px) !important;
+  width: min(72vw, 320px);
+  height: min(72vw, 320px);
   margin: 0 auto;
 }
 .wave-status {

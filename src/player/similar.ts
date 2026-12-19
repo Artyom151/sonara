@@ -6,12 +6,24 @@ import { mergeCandidates, topTokens, type Candidate, type Profile } from './tast
 /** Related lists and genre charts, cached: the same anchor is asked again and again while a wave plays. */
 export const relatedCache = new LruMap<string, Promise<Track[]>>(60);
 export const relatedOf = (t: Track) => {
-  if (!relatedCache.has(t.key)) relatedCache.set(t.key, api.related(t).catch(() => []));
+  if (!relatedCache.has(t.key)) {
+    const request = api.related(t).catch(() => {
+      if (relatedCache.get(t.key) === request) relatedCache.delete(t.key);
+      return [];
+    });
+    relatedCache.set(t.key, request);
+  }
   return relatedCache.get(t.key)!;
 };
 export const tagCache = new LruMap<string, Promise<Track[]>>(30);
 export const byTag = (tag: string) => {
-  if (!tagCache.has(tag)) tagCache.set(tag, api.tagTracks(tag).catch(() => []));
+  if (!tagCache.has(tag)) {
+    const request = api.tagTracks(tag).catch(() => {
+      if (tagCache.get(tag) === request) tagCache.delete(tag);
+      return [];
+    });
+    tagCache.set(tag, request);
+  }
   return tagCache.get(tag)!;
 };
 

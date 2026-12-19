@@ -4,8 +4,8 @@ import { isTauri } from '../../platform';
 import { useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { Avatar } from '../components/Avatar';
-import { Notifications } from '../components/Navigation';
-import { IconBooks, IconSearch } from '../icons';
+import { Notifications, Wordmark } from '../components/Navigation';
+import { IconSearch } from '../icons';
 import { useT } from '../i18n';
 
 type Win = Awaited<ReturnType<typeof getWin>>;
@@ -27,7 +27,7 @@ function UserChip() {
 }
 
 /** Window chrome: brand, user chip, a drag strip and, off macOS, minimise / maximise / close. */
-export function TitleBar({ playerOpen, togglePlayer }: { playerOpen: boolean; togglePlayer: () => void }) {
+export function TitleBar() {
   const t = useT();
   const [win, setWin] = useState<Win | null>(null);
   const [maximized, setMaximized] = useState(false);
@@ -45,6 +45,7 @@ export function TitleBar({ playerOpen, togglePlayer }: { playerOpen: boolean; to
 
   return (
     <div className="titlebar" data-tauri-drag-region>
+      <Wordmark />
       <div className="top-spacer" data-tauri-drag-region />
       <button className="global-search" onClick={() => {
         useUi.setState((s) => ({ tab: 'search', stacks: { ...s.stacks, search: [] } }));
@@ -52,7 +53,6 @@ export function TitleBar({ playerOpen, togglePlayer }: { playerOpen: boolean; to
       }}><IconSearch size={18} />{t('searchPlaceholder')}</button>
       <div className="top-spacer" data-tauri-drag-region />
       <Notifications />
-      <button className="icon-button" aria-label={t('playerCover')} aria-pressed={playerOpen} onClick={togglePlayer}><IconBooks size={19} /></button>
       <UserChip />
       {/* macOS keeps its native traffic lights (tauri.macos.conf.json). */}
       {win && !isMac && (

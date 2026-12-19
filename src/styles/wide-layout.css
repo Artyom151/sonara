@@ -1,0 +1,77 @@
+/* Keep the same floating controls across window sizes. */
+@media (min-width: 700px) {
+  .sonara-shell .bottom-dock {
+    width: min(100%, 620px);
+    align-self: center;
+    justify-self: center;
+    padding-inline: 18px;
+  }
+  .sonara-shell .bottom-navigation { height: 62px; }
+  .sonara-shell .bottom-dock .mini-player { min-height: 58px; }
+  .sonara-shell .screen { --gutter: clamp(24px, 5vw, 72px); }
+  .sonara-shell .continue-list { grid-auto-columns: minmax(105px, 20%); }
+  .sonara-shell .library-page .library-row,
+  .sonara-shell .catalog-search .track-row { max-width: 980px; }
+  .sonara-shell .screen.settings { padding-inline: max(0px, calc((100% - 1020px) / 2)); }
+}
+.app.sonara-shell.desk {
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.app.sonara-shell.desk .titlebar {
+  grid-area: 1 / 1;
+  padding-inline: clamp(16px, 3vw, 42px);
+}
+.app.sonara-shell.desk.mac .titlebar { padding-left: 84px; }
+.app.sonara-shell.desk .main { grid-area: 2 / 1; min-height: 0; }
+.app.sonara-shell.desk .bottom-dock { grid-area: 3 / 1; }
+.app.sonara-shell.desk .island.desk { left: 50%; top: 50px; }
+.app.sonara-shell.desk:has(.island.desk) .main { margin-top: 21px; }
+.app.sonara-shell.desk .screen.sonara-page {
+  padding-inline: max(var(--gutter), calc((100% - 1320px) / 2));
+}
+@media (max-width: 1080px) {
+  .app.sonara-shell.desk .titlebar .global-search { width: min(30vw, 310px); }
+}
+
+.sonara-shell .wave-workspace {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding: calc(var(--sat) + 10px) var(--gutter) 32px;
+  color: var(--text);
+  background: var(--bg);
+}
+.wave-workspace .wave-top { padding: 0 0 10px; }
+.wave-workspace-grid { display: grid; width: min(100%, 1180px); margin-inline: auto; gap: 16px; }
+.wave-workspace .wave-station {
+  min-width: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  border-radius: 22px;
+  padding: 18px;
+  background: radial-gradient(75% 105% at 50% 0%, #ffffff12, transparent 80%), var(--surface);
+}
+.wave-workspace .wave-hero { padding: 0; gap: 7px; min-height: 0; }
+.wave-workspace .wave-hero-orb { width: clamp(116px, 18vw, 220px); height: clamp(116px, 18vw, 220px); margin: 0; }
+.wave-workspace .wave-hero h1 { font: 380 clamp(23px, 5vw, 37px)/1.15 var(--display-font); letter-spacing: -.05em; }
+.wave-workspace .wave-hero p, .wave-workspace .wave-status { color: var(--text-2); }
+.wave-workspace .wave-controls { margin: 12px 0 0; padding: 0; justify-content: center; }
+.wave-workspace .wave-play { width: 58px; height: 58px; }
+.wave-workspace .wave-tuning.wave-workspace-controls {
+  position: static;
+  min-width: 0;
+  border-radius: 22px;
+  overflow: visible;
+  background: var(--surface);
+  color: var(--text);
+}
+.wave-workspace .wave-tuning-head { padding: 18px 16px 3px; }
+.wave-workspace .wave-tuning-head h2 { font: 390 20px/1.2 var(--display-font); letter-spacing: -.045em; }
+.wave-workspace .wave-tuning-body { overflow: visible; gap: 13px; padding: 12px 16px 18px; }
+.wave-workspace .wave-tuning-body .wave-mood,
+.wave-workspace .wave-tuning-search,
+.wave-workspace .wave-tuning .wave-row { background: var(--surface-2); border: 0; box-shadow: none; }
+.wave-workspace .wave-tuning :is(.wave-end, .wave-discovery, .wave-tuning-go) { color: var(--text-2); }
+@media (min-width: 780px) {
+  .wave-workspace-grid { grid-template-columns: minmax(250px, .7fr) minmax(0, 1.3fr); align-items: start; gap: 22px; }
+}
