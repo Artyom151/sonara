@@ -14,7 +14,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
   const ru = useLang() === 'ru';
 
   useEffect(() => {
-    const timer = setTimeout(onDone, reduce ? 400 : 2450);
+    const timer = setTimeout(onDone, reduce ? 400 : 2050);
     return () => clearTimeout(timer);
   }, [onDone, reduce]);
 
@@ -24,29 +24,27 @@ export function Splash({ onDone }: { onDone: () => void }) {
       className="splash"
       aria-label={ru ? 'Пропустить заставку Sonara' : 'Skip Sonara intro'}
       exit={{ opacity: 0 }}
-      transition={{ duration: reduce ? 0.1 : 0.36 }}
+      transition={{ duration: reduce ? 0.1 : 0.24 }}
       onClick={onDone}
     >
-      {!reduce && <div className="splash-field" aria-hidden="true">
-        <span className="splash-halo" />
-        <span className="splash-ring" />
-        <span className="splash-ring splash-ring-echo" />
-        <span className="splash-sweep" />
-      </div>}
-      <motion.span
-        className="splash-brand"
-        aria-hidden="true"
-        initial={reduce ? false : { opacity: 0, scale: 0.9, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      >
-        <Logo rounded={false} size={86} />
-        <motion.span
-          initial={reduce ? false : { opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: reduce ? 0 : 0.31, duration: 0.55 }}
-        >sonara</motion.span>
-      </motion.span>
+      {!reduce && (
+        <span className="splash-signal" aria-hidden="true">
+          {Array.from({ length: 65 }, (_, i) => {
+            const distance = Math.abs(i - 32);
+            const amplitude = Math.sin(distance * 0.31) ** 2 * Math.cos(distance * 0.12) ** 2;
+            return (
+              <span
+                key={i}
+                style={{ height: `${6 + amplitude * 94}%`, animationDelay: `${distance * 15}ms` }}
+              />
+            );
+          })}
+        </span>
+      )}
+      <span className="splash-brand" aria-hidden="true" data-motion={!reduce}>
+        <span className="splash-mark" />
+        <span className="splash-name">sonara</span>
+      </span>
     </motion.button>
   );
 }
