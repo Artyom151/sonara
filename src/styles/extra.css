@@ -1224,15 +1224,6 @@ button.link:hover {
   background: #222326;
   box-shadow: inset 0 1px 0 #ffffff17, 0 12px 30px #0007;
 }
-.island.is-player:not(.desk) {
-  width: min(calc(100vw - 28px), 350px);
-  max-width: none;
-  min-width: 0;
-  height: 56px;
-}
-.island.is-player:not(.desk).open {
-  height: 182px;
-}
 .island.is-player .island-compact {
   height: 100%;
   padding: 0 8px;
@@ -1255,11 +1246,6 @@ button.link:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.island.is-player:not(.desk) .island-art.small {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
 }
 .island.is-player .island-compact .island-title { font-size: 13px; }
 .island.is-player .island-compact .island-artist { font-size: 11px; }
@@ -1289,11 +1275,48 @@ button.link:hover {
 .island-bottom { display: flex; align-items: center; gap: 12px; }
 .island-bottom .island-volume { flex: 1; min-width: 0; }
 
+.island.is-player:not(.desk) {
+  width: min(44vw, 156px);
+  min-width: 0;
+  max-width: none;
+  height: 36px;
+  background: #0c0d10;
+  box-shadow: inset 0 0 0 1px #ffffff12, 0 6px 16px #0005;
+  transition: width 390ms cubic-bezier(.22,.91,.33,1), height 420ms cubic-bezier(.22,.91,.33,1),
+    border-radius 380ms cubic-bezier(.22,.91,.33,1), background-color 240ms ease;
+}
+.island.is-player:not(.desk).open {
+  width: min(calc(100vw - 28px), 346px);
+  height: 178px;
+  background: #18191e;
+}
+.island.is-player:not(.desk) .island-expanded {
+  width: min(calc(100vw - 28px), 346px);
+  padding: 14px 16px;
+  box-sizing: border-box;
+}
+.island.is-player .island-capsule {
+  width: 100%;
+  justify-content: space-between;
+  padding-inline: 8px 11px;
+}
+.island.is-player:not(.desk) .island-capsule .island-art.small {
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
+}
+.island-signal { display: grid; place-items: center; color: #b6baff; }
+.island-signal .eq-bars { color: inherit; }
+.island-capsule:focus-visible { outline: 2px solid #b6baff; outline-offset: -2px; }
+
 @media (max-width: 767px) {
-  :root[data-island='1'] .app:not(.desk) .screen { padding-top: calc(var(--sat) + 72px); }
+  :root[data-island='1'] .app:not(.desk) .screen { padding-top: calc(var(--sat) + 56px); }
   :root[data-island='1'] .app:not(.desk) .nav-bar {
-    top: calc(-1 * var(--sat) - 72px);
-    margin-top: calc(-1 * var(--sat) - 72px);
-    padding-top: calc(var(--sat) + 68px);
+    top: calc(-1 * var(--sat) - 56px);
+    margin-top: calc(-1 * var(--sat) - 56px);
+    padding-top: calc(var(--sat) + 52px);
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .island.is-player:not(.desk) { transition: none; }
 }

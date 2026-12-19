@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { Track } from '../../core/types';
 import { setVolume, togglePlay } from '../../player/engine';
 import { useLibrary } from '../../store/library';
 import { usePlayer } from '../../store/player';
@@ -27,6 +28,7 @@ import { useAudioDevice, type AudioDevice } from '../../platform/audioDevices';
 import { BatteryRing, HeadphoneArt } from './HeadphoneArt';
 import { IslandChips, IslandNoticeView } from './IslandNotice';
 import { useIslandNotice } from '../../store/islandNotice';
+import { EqBars } from './TrackRow';
 import { RepeatControl } from './RepeatControl';
 
 const spring = { type: 'spring', stiffness: 420, damping: 32, mass: 0.9 } as const;
@@ -67,7 +69,7 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
   if (!mode) return null;
 
   const openPlayer = () => (setOpen(false), usePlayer.getState().setExpanded(true));
-  const radius = mode === 'player' && !desktop ? (open ? 24 : 20) : mode === 'device' ? (desktop ? 26 : 32) : open && mode !== 'notice' ? (desktop ? 28 : 34) : desktop ? 17 : 22;
+  const radius = mode === 'player' && !desktop ? (open ? 28 : 999) : mode === 'device' ? (desktop ? 26 : 32) : open && mode !== 'notice' ? (desktop ? 28 : 34) : desktop ? 17 : 22;
   const closeUpdate = () => (setOpen(false), update && setSeen(update.version));
 
   return (
@@ -106,7 +108,9 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
           <IslandUpdate info={update} open={open} />
         ) : track ? (
           <>
-          {!open ? (
+          {!open && !desktop ? (
+            <MobileIsland track={track} playing={playing} onExpand={() => setOpen(true)} />
+          ) : !open ? (
             <motion.div key="compact" className="island-compact" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
               <button className="island-track-trigger" aria-expanded={false} onClick={(event) => {
                 event.stopPropagation();
@@ -128,9 +132,9 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
             </motion.div>
           ) : (
             <motion.div key="expanded" className="island-expanded" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { delay: 0.08 } }}>
-              <div className="island-backdrop" aria-hidden>
+              {desktop && <div className="island-backdrop" aria-hidden>
                 <Art src={track.artworkLarge ?? track.artwork} seed={track.key} />
-              </div>
+              </div>}
               <div className="island-head">
                 <button className="island-track-trigger" onClick={openPlayer}>
                   <span className="island-art"><Art src={track.artwork} seed={track.key} /></span>
@@ -175,6 +179,42 @@ export function IslandPlayer({ desktop = false }: { desktop?: boolean }) {
         ) : null}
       </motion.div>
     </>
+  );
+}
+
+function MobileIsland({ track, playing, onExpand }: {
+  track: Track;
+  playing: boolean;
+  onExpand: () => void;
+}) {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelHold = () => {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  };
+  useEffect(() => cancelHold, []);
+  return (
+    <button
+      className="island-compact island-track-trigger island-capsule"
+      aria-label={`${track.title} · ${track.artist}`}
+      aria-expanded={false}
+      onClick={(event) => {
+        event.stopPropagation();
+        onExpand();
+      }}
+      onPointerDown={(event) => {
+        if (!event.isPrimary || event.button !== 0) return;
+        cancelHold();
+        timer.current = setTimeout(onExpand, 420);
+      }}
+      onPointerUp={cancelHold}
+      onPointerCancel={cancelHold}
+      onPointerLeave={cancelHold}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <span className="island-art small"><Art src={track.artwork} seed={track.key} /></span>
+      <span className="island-signal" aria-hidden="true"><EqBars paused={!playing} /></span>
+    </button>
   );
 }
 
