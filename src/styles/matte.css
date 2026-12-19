@@ -141,3 +141,36 @@
 @media (hover: hover) {
   .sonara-shell .fullplayer .player-tools button:not(:disabled):hover { color: #fff; }
 }
+
+/* Setting values read as part of the row. The popup emphasizes the selected option. */
+.sonara-shell .select-btn,
+.sonara-shell .select-btn.open { border-color: transparent; background: transparent; color: #bfc0c4; }
+.sonara-shell .select-btn.open { color: #fff; }
+.menu.option-menu {
+  border-radius: 14px;
+  min-width: 180px;
+  background: #1d1e20;
+  border: 1px solid #ffffff20;
+  box-shadow: 0 10px 24px #0006;
+}
+.option-menu > .menu-scroll { padding: 4px 11px; }
+.option-menu .menu-item {
+  min-height: 44px;
+  gap: 14px;
+  border-radius: 0;
+  padding-inline: 5px;
+  color: #c9c9cc;
+  font-size: 13px;
+}
+.option-menu .menu-item[aria-checked='true'] { color: #fff; font-weight: 650; }
+.option-menu .menu-scroll > div + div { border-top: 1px solid #ffffff12; }
+.option-menu .menu-check { width: 18px; }
+
+.sheet-list .queue-sheet .queue-grip {
+  width: 40px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: #d3d4d7;
+}
+.sheet-list .queue-sheet .queue-grip:active { color: #fff; }

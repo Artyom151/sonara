@@ -126,6 +126,7 @@ function MenuSurface({
   items,
   title,
   nested = false,
+  picker = false,
   direction,
   selected,
   onClose,
@@ -136,6 +137,7 @@ function MenuSurface({
   items: MenuItem[];
   title?: string;
   nested?: boolean;
+  picker?: boolean;
   direction: 1 | -1;
   selected?: string;
   onClose: () => void;
@@ -182,7 +184,7 @@ function MenuSurface({
     scaleX.set(next.scaleX);
     scaleY.set(next.scaleY);
     setPos(next);
-    if (reducedMotion) {
+    if (reducedMotion || picker) {
       scaleX.set(1);
       scaleY.set(1);
       return;
@@ -193,7 +195,7 @@ function MenuSurface({
       x.stop();
       y.stop();
     };
-  }, [anchor, reducedMotion, scaleX, scaleY]);
+  }, [anchor, picker, reducedMotion, scaleX, scaleY]);
 
   useLayoutEffect(() => {
     if (!ref.current || !pos) return;
@@ -223,17 +225,18 @@ function MenuSurface({
   return (
     <motion.div
       ref={ref}
-      className="menu glass refract"
+      className={picker ? "menu option-menu" : "menu glass refract"}
       role="menu"
       tabIndex={-1}
-      layout={!reducedMotion}
+      layout={!reducedMotion && !picker}
       style={{ left: pos?.left ?? -9999, top: pos?.top ?? 0, transformOrigin: pos?.origin, transformPerspective: 900, scaleX, scaleY, rotateX, rotateY, z }}
-      initial={false}
-      exit={{ scaleX: reducedMotion ? 1 : pos?.scaleX ?? 0.2, scaleY: reducedMotion ? 1 : pos?.scaleY ?? 0.2, transition: { duration: reducedMotion ? 0 : 0.16 } }}
+      initial={picker && !reducedMotion ? { opacity: 0 } : false}
+      animate={picker ? { opacity: 1, transition: { duration: .12 } } : undefined}
+      exit={picker ? { opacity: 0, transition: { duration: reducedMotion ? 0 : .1 } } : { scaleX: reducedMotion ? 1 : pos?.scaleX ?? 0.2, scaleY: reducedMotion ? 1 : pos?.scaleY ?? 0.2, transition: { duration: reducedMotion ? 0 : 0.16 } }}
       transition={MENU_SPRING}
       onLayoutAnimationComplete={() => {
         // The spring settles the box: re-measure so the mask matches the final size exactly.
-        if (ref.current) refreshGlass(ref.current);
+        if (!picker && ref.current) refreshGlass(ref.current);
       }}
       onClick={(e) => e.stopPropagation()}
       onPointerLeave={() => setHovered(null)}
@@ -263,7 +266,8 @@ function MenuSurface({
               {item.separatorBefore && <div className="menu-sep" />}
               <button
                 className={`menu-item ${item.destructive ? 'destructive' : ''} ${hovered === i ? 'active' : ''}`}
-                role="menuitem"
+                role={picker ? "menuitemradio" : "menuitem"}
+                aria-checked={picker ? !!item.checked : undefined}
                 aria-haspopup={item.children ? 'menu' : undefined}
                 {...hoverProps(i)}
                 onClick={() => {
@@ -273,11 +277,12 @@ function MenuSurface({
                 }}
               >
                 {selected === item.label && <motion.span className="menu-row-highlight" layoutId={reducedMotion ? undefined : 'menu-active-row'} transition={MENU_SPRING} />}
-                <span className="menu-check">{item.checked && <IconCheck size={15} />}</span>
+                {!picker && <span className="menu-check">{item.checked && <IconCheck size={15} />}</span>}
                 <span className="menu-label">
                   {item.label}
                   {item.detail && <small className="menu-detail">{item.detail}</small>}
                 </span>
+                {picker && <span className="menu-check">{item.checked && <IconCheck size={14} />}</span>}
                 {item.children ? <span className="menu-icon"><IconChevronRight size={15} /></span> : item.icon && <span className="menu-icon">{item.icon}</span>}
               </button>
             </div>
@@ -288,7 +293,7 @@ function MenuSurface({
   );
 }
 
-export function Menu({ anchor, items, onClose }: { anchor: DOMRect | null; items: MenuItem[]; onClose: () => void }) {
+export function Menu({ anchor, items, onClose, picker }: { anchor: DOMRect | null; items: MenuItem[]; onClose: () => void; picker?: boolean }) {
   const [sub, setSub] = useState<MenuItem | null>(null);
   const [direction, setDirection] = useState<1 | -1>(1);
   const back = () => {
@@ -320,6 +325,7 @@ export function Menu({ anchor, items, onClose }: { anchor: DOMRect | null; items
             items={sub?.children ?? items}
             title={sub?.label}
             nested={!!sub}
+            picker={picker}
             direction={direction}
             selected={sub?.label}
             onClose={onClose}
@@ -336,7 +342,7 @@ export function Menu({ anchor, items, onClose }: { anchor: DOMRect | null; items
   );
 }
 
-/** A cell-style dropdown: shows the current value and opens a glass pull-down menu. */
+/** A cell-style dropdown with a check beside the current value. */
 export function Select<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const current = options.find((o) => o.value === value);
@@ -347,6 +353,7 @@ export function Select<T extends string>({ value, options, onChange }: { value: 
         <IconChevronDown size={13} style={{ opacity: 0.7 }} />
       </button>
       <Menu
+        picker
         anchor={anchor}
         onClose={() => setAnchor(null)}
         items={options.map((o) => ({ label: o.label, checked: o.value === value, onSelect: () => onChange(o.value) }))}
