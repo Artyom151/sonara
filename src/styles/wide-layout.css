@@ -75,3 +75,69 @@
 @media (min-width: 780px) {
   .wave-workspace-grid { grid-template-columns: minmax(250px, .7fr) minmax(0, 1.3fr); align-items: start; gap: 22px; }
 }
+
+/* Desktop pages use the same content axis for the header, artwork and lists. */
+.app.sonara-shell.desk .screen.profile-screen {
+  --profile-width: 1000px;
+  padding-inline: max(var(--gutter), calc((100% - var(--profile-width)) / 2));
+}
+.app.sonara-shell.desk .profile-header {
+  margin-bottom: 22px;
+}
+.app.sonara-shell.desk .profile-with-banner .profile-banner {
+  width: 100%;
+  height: clamp(178px, 17vw, 248px);
+  margin: 0;
+  border-radius: 22px;
+}
+.app.sonara-shell.desk .profile-avatar-overlap { margin-left: 18px; }
+.app.sonara-shell.desk .profile-counts { max-width: 480px; }
+.app.sonara-shell.desk .profile-buttons { width: fit-content; }
+.app.sonara-shell.desk .profile-buttons .filter-chip { min-width: 156px; }
+.app.sonara-shell.desk .profile-screen > section { margin-bottom: 18px; }
+.app.sonara-shell.desk .profile-screen .recent-tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(135px, 16%, 172px);
+  gap: 14px;
+}
+.app.sonara-shell.desk .profile-screen .recent-tile {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+.app.sonara-shell.desk .profile-screen .recent-tile > :first-child {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+.app.sonara-shell.desk .profile-screen .recent-play { right: 8px; top: auto; bottom: 30px; }
+.app.sonara-shell.desk .profile-links {
+  background: var(--surface);
+  padding: 0 16px;
+  border-radius: 16px;
+}
+
+.app.sonara-shell.desk .home-hero {
+  isolation: isolate;
+  position: relative;
+  background: none;
+  padding: 24px clamp(22px, 3vw, 40px) 28px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.app.sonara-shell.desk .home-hero::before {
+  position: absolute;
+  z-index: -1;
+  content: '';
+  inset: 0;
+  background: linear-gradient(90deg, var(--bg), transparent 62%),
+    linear-gradient(0deg, var(--bg), transparent 75%),
+    url('/wave-desktop.webp') center / cover no-repeat;
+  opacity: .84;
+}
+:root[data-theme='light'] .app.sonara-shell.desk .home-hero::before { opacity: .22; }
+.app.sonara-shell.desk .continue-list { grid-auto-columns: clamp(132px, 14%, 176px); }
+.app.sonara-shell.desk .home-overview .track-row { border-radius: 10px; padding-inline: 8px; }
+.app.sonara-shell.desk .handoff { bottom: 144px; width: min(360px, calc(100vw - 48px)); }
