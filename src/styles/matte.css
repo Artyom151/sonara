@@ -1,0 +1,113 @@
+/* Matte Sonara controls. Artwork treatments and the playback dock use their own surfaces. */
+:root {
+  --control-surface: #252629;
+  --control-hover: #313235;
+  --control-pressed: #393a3d;
+  --control-edge: #ffffff14;
+  --control-fg: #f5f5f5;
+  --dialog-surface: #191a1c;
+}
+
+:is(.sonara-shell, .sheet, .alert, .why-sheet) :is(.btn.tonal, .filter-chip, .select-btn, .pl-tab, .speed-chip),
+.sonara-shell :is(.wave-mood-chip, .wave-genre-chip),
+.sheet-dismiss,
+.sheet .queue-sheet .total button,
+.alert .alert-btn {
+  border: 1px solid var(--control-edge);
+  border-radius: 999px;
+  background: var(--control-surface);
+  color: var(--control-fg);
+  box-shadow: none;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+
+:is(.sonara-shell, .sheet, .alert, .why-sheet) .btn.primary,
+.sonara-shell :is(.wave-hero-play, .pl-play, .wave-play, .filter-chip[aria-pressed='true'], .player-tools button[aria-pressed='true']),
+.alert .alert-btn.primary {
+  background: #fff;
+  color: #141518;
+  box-shadow: none;
+}
+
+:is(.sonara-shell, .sheet) button.glass-icon,
+.sonara-shell :is(.icon-button, .row-btn),
+.sheet-dismiss {
+  background: var(--control-surface);
+  color: var(--control-fg);
+  border: 1px solid var(--control-edge);
+  border-radius: 50%;
+  box-shadow: none;
+}
+
+.sonara-shell :is(.mini-player .icon-button, .track-row .row-btn) {
+  background: transparent;
+  border-color: transparent;
+}
+.sonara-shell .select-btn {
+  min-height: 36px;
+  min-width: 0;
+  max-width: 52%;
+  padding: 6px 12px;
+  gap: 7px;
+  font-size: 13px;
+}
+.sonara-shell .select-btn svg { flex: none; }
+.sonara-shell .select-btn.open { background: var(--control-pressed); }
+
+:is(.sonara-shell, .sheet) :is(button.glass-icon, .btn.glass, .pl-tab.glass, .speed-chip.glass, .segmented.glass),
+:where(.sheet, .alert, .menu, .why-sheet, .toast, .update-notice).glass {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:is(.sonara-shell, .sheet) :is(button.glass-icon, .btn.glass, .pl-tab.glass, .speed-chip.glass, .segmented.glass)::before,
+:is(.sonara-shell, .sheet) :is(button.glass-icon, .btn.glass, .pl-tab.glass, .speed-chip.glass, .segmented.glass) > .lg-layer,
+:where(.sheet, .alert, .menu, .why-sheet, .toast, .update-notice).glass::before,
+:where(.sheet, .alert, .menu, .why-sheet, .toast, .update-notice).glass > .lg-layer { display: none; }
+
+:is(.sonara-shell, .sheet) .segmented.glass {
+  border-radius: 999px;
+  background: var(--control-surface);
+}
+:is(.sonara-shell, .sheet) .segmented .seg-lens { background: #fff; box-shadow: none; }
+:is(.sonara-shell, .sheet) .segmented .seg.on { color: #141518; }
+
+:where(body) :is(.sheet.glass, .alert.glass, .menu.glass, .why-sheet.glass, .toast.glass, .update-notice.glass) {
+  background: var(--dialog-surface);
+  box-shadow: 0 16px 48px #0005;
+  border: 1px solid var(--control-edge);
+}
+.sheet.glass { --g-radius: 26px; }
+.menu.glass { --g-radius: 18px; }
+.menu > .menu-scroll { padding: 5px; }
+.menu .menu-item {
+  margin: 0;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 8px 11px;
+  border-radius: 13px;
+}
+.menu :is(.menu-item:hover, .menu-item:focus-visible, .menu-item.active) {
+  background: var(--control-hover);
+}
+.menu .menu-row-highlight { background: var(--control-hover); box-shadow: none; border-radius: 13px; }
+.menu .menu-item .menu-check { color: #f5f5f5; }
+.sheet .action-list { background: var(--control-surface); border: 1px solid var(--control-edge); box-shadow: none; }
+.sheet .auth .field { background: #222325; }
+.sheet .auth .field:focus { background: #262729; border-color: #9f9fa1; }
+.sheet .auth-title, .sheet .auth-confirm h2, .sheet .sheet-title, .alert h3 {
+  font-family: var(--display-font);
+  font-weight: 400;
+  letter-spacing: -.045em;
+}
+.alert .alert-btn.destructive { color: #ff9a9a; }
+
+@media (hover: hover) {
+  :is(.sonara-shell, .sheet) :is(.btn.tonal, button.glass-icon, .select-btn, .filter-chip:not([aria-pressed='true'])):hover {
+    background: var(--control-hover);
+  }
+  .sheet .action:hover { background: var(--control-hover); }
+}
+:is(.sheet, .alert, .menu) button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}

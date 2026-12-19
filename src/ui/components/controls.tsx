@@ -92,7 +92,7 @@ export function Segmented<T extends string>({
         transition={softSpring}
       />
       {options.map((o) => (
-        <button key={o.value} className={`seg ${o.value === value ? 'on' : ''}`} title={o.title} aria-label={o.title} onClick={() => onChange(o.value)}>
+        <button type="button" key={o.value} aria-pressed={o.value === value} className={`seg ${o.value === value ? 'on' : ''}`} title={o.title} aria-label={o.title} onClick={() => onChange(o.value)}>
           {o.label}
         </button>
       ))}
@@ -342,7 +342,7 @@ export function Select<T extends string>({ value, options, onChange }: { value: 
   const current = options.find((o) => o.value === value);
   return (
     <>
-      <button className={`select-btn ${anchor ? 'open' : ''}`} aria-expanded={!!anchor} onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}>
+      <button type="button" aria-haspopup="menu" className={`select-btn ${anchor ? 'open' : ''}`} aria-expanded={!!anchor} onClick={(e) => setAnchor(e.currentTarget.getBoundingClientRect())}>
         <span>{current?.label}</span>
         <IconChevronDown size={13} style={{ opacity: 0.7 }} />
       </button>
