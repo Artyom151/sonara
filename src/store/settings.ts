@@ -8,7 +8,6 @@ export type RailSide = 'left' | 'right';
 export interface Settings {
   lang: Lang;
   theme: ThemeMode;
-  glass: 'clear' | 'tinted';
   reduceMotion: boolean;
    showSplash: boolean;
   sources: { soundcloud: boolean; youtube: boolean; deezer?: boolean; yandex?: boolean };
@@ -53,7 +52,6 @@ export const useSettings = create<Settings>()(
     (set) => ({
       lang: 'auto',
       theme: 'system',
-      glass: 'clear',
       reduceMotion: false,
        showSplash: true,
       sources: { soundcloud: true, youtube: true, deezer: true, yandex: true },
@@ -91,11 +89,11 @@ export const useSettings = create<Settings>()(
     }),
     {
       name: 'sonara.settings',
-      version: 2,
+      version: 3,
       partialize: ({ set: _, ...rest }) => rest,
       migrate: (state) => {
-        const previous = state as Partial<Settings> & { accentMode?: unknown; customAccent?: unknown; tintInterface?: unknown };
-        const { accentMode: _mode, customAccent: _accent, tintInterface: _tint, ...settings } = previous;
+        const previous = state as Partial<Settings> & { accentMode?: unknown; customAccent?: unknown; tintInterface?: unknown; glass?: unknown };
+        const { accentMode: _mode, customAccent: _accent, tintInterface: _tint, glass: _glass, ...settings } = previous;
         return settings as Settings;
       },
     },

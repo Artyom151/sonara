@@ -1,0 +1,173 @@
+:root[data-theme='light'] {
+  --control-surface: #eceef1;
+  --control-hover: #e3e6eb;
+  --control-pressed: #d8dce3;
+  --control-edge: #222b3a16;
+  --control-fg: #232832;
+  --dialog-surface: #fcfcfd;
+  --light-ink: #242a35;
+  --light-subtext: #5a616e;
+  --light-muted: #686e79;
+  --light-line: #202a351c;
+  --light-shadow: 0 7px 22px #151e2f12;
+}
+:root[data-theme='light'] body,
+:root[data-theme='light'] .app.sonara-shell {
+  color-scheme: light;
+  --graphite-bg: #f5f5f7;
+  --bg: var(--graphite-bg);
+  --bg-rgb: 245 245 247;
+  --surface: #fff;
+  --surface-2: #ebeef2;
+  --panel: #fff;
+  --fg-rgb: 24 28 36;
+  --elevated-rgb: 255 255 255;
+  --sep: var(--light-line);
+  --text: #161a21;
+  --text-2: var(--light-subtext);
+  --text-3: var(--light-muted);
+  --accent: var(--light-ink);
+  --accent-rgb: 36 42 53;
+  --accent-strong: #111722;
+  --accent-secondary: #444e60;
+  --accent-tertiary: #5d677a;
+  --accent-container: #e4e9f0;
+  --on-accent: #fff;
+  --red: #a12132;
+  --green: #266145;
+}
+:root[data-theme='light'] :is(.sonara-shell button, .sonara-shell input, .sonara-shell [tabindex], .sheet button, .alert button):focus-visible {
+  outline-color: #42638f;
+}
+:root[data-theme='light'] .sonara-shell .home-hero {
+  background-image: linear-gradient(0deg, var(--bg), #f5f5f7e8 52%, #f5f5f7ae), url('/wave-mobile.webp');
+}
+:root[data-theme='light'] .sonara-shell.desk .home-hero {
+  background-image: linear-gradient(0deg, var(--bg), #f5f5f7bd 65%, #f5f5f7a8), url('/wave-desktop.webp');
+}
+:root[data-theme='light'] :is(.wordmark, .top-brand) .sonara-logo[src$='mark.svg'],
+:root[data-theme='light'] .bottom-navigation .mobile-nav-icon,
+:root[data-theme='light'] .fullplayer .player-action-icon { filter: invert(1); }
+:root[data-theme='light'] .sonara-shell :is(.nav-bar .title, .nav-item[aria-current], .wave-card-details small) { color: var(--text); }
+:root[data-theme='light'] .sonara-shell .bottom-navigation {
+  background: #fff;
+  box-shadow: inset 0 0 0 1px var(--light-line), var(--light-shadow);
+}
+:root[data-theme='light'] .sonara-shell .bottom-navigation .nav-item[aria-current] { background: #e8ebef; }
+:root[data-theme='light'] .sonara-shell .bottom-navigation > .dock-artwork { display: none; }
+:root[data-theme='light'] .sonara-shell .mini-player { background: #e9ebef; }
+:root[data-theme='light'] .sonara-shell .mini-player .dock-artwork { opacity: .20; }
+:root[data-theme='light'] .sonara-shell .dock-artwork > * { filter: blur(20px) saturate(.8); }
+:root[data-theme='light'] :is(.sonara-shell, .sheet, .alert, .why-sheet) .btn.primary,
+:root[data-theme='light'] .sonara-shell :is(.wave-hero-play, .pl-play, .wave-play, .filter-chip[aria-pressed='true']),
+:root[data-theme='light'] .alert .alert-btn.primary,
+:root[data-theme='light'] :is(.sonara-shell, .sheet) .segmented .seg-lens {
+  color: #fff;
+  background: var(--light-ink);
+  border-color: transparent;
+  box-shadow: none;
+}
+:root[data-theme='light'] :is(.sonara-shell, .sheet) .segmented .seg.on { color: #fff; }
+:root[data-theme='light'] .sonara-shell .screen.settings .group {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px #202a350c;
+}
+:root[data-theme='light'] .sonara-shell .settings::before { display: none; }
+:root[data-theme='light'] .sonara-shell .settings :is(.group-label, .group-foot, .select-btn, .select-btn.open),
+:root[data-theme='light'] :is(.option-menu .menu-item, .sheet-list .queue-sheet .queue-grip, .menu .menu-item .menu-check) {
+  color: var(--light-subtext);
+}
+:root[data-theme='light'] .sonara-shell .settings .cell + .cell::before,
+:root[data-theme='light'] .option-menu .menu-scroll > div + div { border-color: var(--light-line); background: var(--light-line); }
+:root[data-theme='light'] .menu.option-menu { border-color: var(--light-line); }
+:root[data-theme='light'] :is(.option-menu .menu-item[aria-checked='true'], .sheet-list .queue-sheet .queue-grip:active) { color: var(--light-ink); }
+:root[data-theme='light'] .sonara-shell :is(.sheet, .alert, .menu, .toast, .update-notice),
+:root[data-theme='light'] .sheet .auth .field {
+  color: var(--text);
+  border-color: var(--light-line);
+}
+:root[data-theme='light'] .sheet .auth .field,
+:root[data-theme='light'] .sonara-shell :is(.field, .search-box) { background: #eceff3; }
+:root[data-theme='light'] :is(.alert .alert-btn.destructive, .sonara-shell .settings .cell.destructive, .dl-clear) { color: var(--red); }
+:root[data-theme='light'] .sonara-shell .grabber { background: #23283248; }
+:root[data-theme='light'] :is(.art-fallback, .sonara-shell .art-fallback) { background: #dce1e8 !important; }
+:root[data-theme='light'] :is(.collection-art, .collection-art-downloads) {
+  background: radial-gradient(ellipse at 50% 100%, #d2d7df, #edf0f4 76%);
+}
+:root[data-theme='light'] .collection-grooves {
+  color: var(--light-ink);
+  background: repeating-radial-gradient(circle, #c0c6d0 0 1px, #dde2ea 2px 6px);
+  box-shadow: var(--light-shadow);
+}
+:root[data-theme='light'] .sonara-shell .fullplayer {
+  color-scheme: light;
+  background: var(--graphite-bg);
+  --fg-rgb: 24 28 36;
+  --text: #161a21;
+  --text-2: var(--light-subtext);
+  --text-3: var(--light-muted);
+  --sep: var(--light-line);
+  --p-accent: #242a35 !important;
+  --p-deep: #e4e8ee !important;
+}
+:root[data-theme='light'] .fullplayer :is(.pl-btn, .pl-top, .pl-track, .now-playing, .times, .player-tools button) { color: var(--text); }
+:root[data-theme='light'] .fullplayer .player-tools button:active { color: var(--light-ink); }
+:root[data-theme='light'] .fullplayer .pl-overlay .pl-lyrics { color: #fff; }
+
+/* These elements sit on their own dark artwork or brand surfaces. */
+:root[data-theme='light'] :is(.island, .splash, .wave, .wave-tuning, .lib-hero) {
+  --control-surface: #252629;
+  --control-hover: #313235;
+  --control-fg: #f5f5f5;
+}
+
+:root[data-theme='light'] :is(.field, .profile-bio-input, .together-input, .composer input, .auth-link, .signin-icon, .composer.signin, .action-check) {
+  color: var(--text);
+  border-color: var(--light-line);
+}
+:root[data-theme='light'] :is(.field, .profile-bio-input, .together-input, .together-code, .auth-close, .signin-icon, .comment-time) {
+  background: var(--control-surface);
+}
+:root[data-theme='light'] :is(.field, .profile-bio-input, .together-input):focus {
+  background: #f5f7fb;
+  border-color: #6984a6;
+  box-shadow: none;
+}
+:root[data-theme='light'] :is(.alert, .sheet, .sonara-shell) .auth-link { text-decoration-color: var(--light-subtext); }
+:root[data-theme='light'] :is(.stats-hero, .stats-chart, .stats-artists, .eq-bands, .wave-tuning-group) {
+  background: #fff;
+  border-color: var(--light-line);
+  box-shadow: var(--light-shadow);
+}
+:root[data-theme='light'] :is(.stats-bar, .stats-artist-bar, .eq-rail, .dl-progress) { background: #d9dfe7; }
+:root[data-theme='light'] :is(.stats-day.today .stats-bar, .stats-artist-bar i, .eq-fill, .eq-knob, .dl-progress i) { background: var(--light-ink); }
+:root[data-theme='light'] .stats-day.today small { color: var(--light-ink); }
+:root[data-theme='light'] .eq-knob { box-shadow: 0 2px 6px #0002; }
+:root[data-theme='light'] .sonara-shell .artist-backdrop::after {
+  background: linear-gradient(transparent, #f5f5f7b0 64%, var(--bg));
+}
+:root[data-theme='light'] .fullplayer .pl-art-caption .pl-btn.liked { color: var(--light-ink); }
+:root[data-theme='light'] .fullplayer .player-tools button[aria-pressed='true'] {
+  background: #dce2eb;
+  color: var(--light-ink);
+}
+:root[data-theme='light'] .fullplayer .pl-overlay .pl-lyrics { --text: #fff; --text-2: #e0e0e0; --text-3: #b6b6b6; }
+:root[data-theme='light'] .queue-sheet .queue-row.playing { background: var(--control-surface); }
+
+:root[data-theme='light'] .stats-hero small { color: var(--light-subtext); }
+:root[data-theme='light'] .sonara-shell .wave-tuning {
+  background: #f5f5f7;
+  color: var(--text);
+  --control-surface: #eceef1;
+  --control-hover: #e3e6eb;
+  --control-fg: #232832;
+}
+:root[data-theme='light'] .wave-tuning-bg { opacity: .14; filter: blur(40px) grayscale(.75); }
+:root[data-theme='light'] .wave-tuning :is(.wave-mood, .wave-tuning-search, .wave-next, .wave-reason) {
+  background: #fff;
+  color: var(--text);
+  border-color: var(--light-line);
+  box-shadow: none;
+}
+:root[data-theme='light'] .wave-tuning :is(.wave-end, .wave-discovery, .wave-tuning-go) { color: var(--light-subtext); }

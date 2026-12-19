@@ -1,4 +1,4 @@
-/* Full-screen player (ui/player/Player.tsx): a cover-first layout, dark in both themes. */
+/* Full-screen player (ui/player/Player.tsx): a cover-first layout, theme-aware. */
 .fullplayer {
   position: fixed;
   inset: 0;

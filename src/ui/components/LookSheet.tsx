@@ -1,13 +1,13 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { photoDataUrl, videoDuration } from '../../account/image';
 import { useAccount } from '../../account/store';
 import { useLibrary } from '../../store/library';
 import { FRAME_COUNT, LOOK_GRADIENTS, useLook } from '../../store/look';
 import { clearBannerVideo, saveBannerVideo } from '../../store/bannerVideo';
-import { useT } from '../i18n';
-import { IconCamera, IconCheck, IconClose } from '../icons';
+import { useLang, useT } from '../i18n';
+import { IconCamera, IconCheck, IconClose, IconPlay } from '../icons';
 import { Avatar } from './Avatar';
-import { BannerEditor, useBannerVideo } from './BannerMedia';
+import { Banner, BannerEditor, useBannerVideo } from './BannerMedia';
 import { Sheet } from './controls';
 import { toast } from './Toast';
 
@@ -17,10 +17,13 @@ const MAX_VIDEO_SECONDS = 20;
 /** Appearance of the profile: banner (gradient, photo or video), page background and avatar frame. */
 export function LookSheet({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const ru = useLang() === 'ru';
+  const [tab, setTab] = useState<'banner' | 'background' | 'frame'>('banner');
   const { banner, bannerKind, bannerImage, bannerPos, background, frame, set } = useLook();
   const profile = useAccount((s) => s.profile);
   const recent = useLibrary((s) => s.recent);
-  const hasArtwork = Boolean(recent[0]?.artworkLarge ?? recent[0]?.artwork);
+  const artwork = recent[0]?.artworkLarge ?? recent[0]?.artwork;
+  const backdrop = typeof background === 'number' ? LOOK_GRADIENTS[background] : undefined;
   const photoInput = useRef<HTMLInputElement>(null);
   const videoInput = useRef<HTMLInputElement>(null);
   const video = useBannerVideo(bannerKind === 'video');
@@ -38,8 +41,8 @@ export function LookSheet({ onClose }: { onClose: () => void }) {
   const pickVideo = async (f: File | undefined) => {
     if (!f) return;
     if (!f.type.startsWith('video/') || f.size > MAX_VIDEO_BYTES) return toast(t('bannerVideoTooBig'));
-    if ((await videoDuration(f)) > MAX_VIDEO_SECONDS) return toast(t('bannerVideoTooLong'));
     try {
+      if ((await videoDuration(f)) > MAX_VIDEO_SECONDS) return toast(t('bannerVideoTooLong'));
       await saveBannerVideo(f);
       set({ bannerKind: 'video', bannerPos: { x: 50, y: 50, zoom: 1 } });
     } catch {
@@ -54,97 +57,82 @@ export function LookSheet({ onClose }: { onClose: () => void }) {
 
   return (
     <Sheet open onClose={onClose} title={t('appearance')}>
-      <div className="look">
-        <div className="profile-look-preview" style={{ background: `linear-gradient(145deg, ${gradient.from}, ${gradient.to})` }}>
-          <Avatar avatar={profile?.avatar} name={profile?.displayName} size={36} />
-          <span>{profile?.displayName || 'Sonara'}</span>
+      <div className="profile-editor">
+        <div className="profile-editor-preview">
+          <Banner kind={bannerKind} photo={bannerImage} video={video} pos={bannerPos} gradient={gradient} className="profile-editor-banner" />
+          <div className="profile-editor-identity">
+            {backdrop ? <div className="profile-wash" style={{ backgroundImage: `linear-gradient(120deg, ${backdrop.from}, ${backdrop.to})` }} /> :
+              artwork && <img className="profile-wash" src={artwork} alt="" />}
+            <div className={`profile-frame frame-${frame}`}>
+              <Avatar avatar={profile?.avatar} name={profile?.displayName || t('listener')} size={46} />
+            </div>
+            <div>
+              <strong>{profile?.displayName || t('listener')}</strong>
+              {profile && <small>@{profile.username}</small>}
+            </div>
+          </div>
         </div>
-        <section className="profile-look-section">
-        <div className="look-label">{t('banner')}</div>
-        <div className="look-row">
-          <button className={`look-swatch look-photo ${bannerKind === 'photo' ? 'on' : ''}`} aria-label={t('bannerPhoto')} title={t('bannerPhoto')} onClick={() => photoInput.current?.click()}>
-            {bannerKind === 'photo' && bannerImage ? <img src={bannerImage} alt="" /> : <IconCamera size={18} />}
+
+        <div className="profile-editor-tabs" role="group" aria-label={t('appearance')}>
+          {(['banner', 'background', 'frame'] as const).map((id) => (
+            <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>{t(id)}</button>
+          ))}
+        </div>
+
+        {tab === 'banner' && <section className="profile-editor-section" aria-label={t('banner')}>
+          <div className="profile-editor-media">
+            <button className="btn tonal" onClick={() => photoInput.current?.click()}><IconCamera size={17} />{t('bannerPhoto')}</button>
+            <button className="btn tonal" onClick={() => videoInput.current?.click()}><IconPlay size={16} />{t('bannerVideo')}</button>
+            <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => {
+              void pickPhoto(e.target.files?.[0]);
+              e.currentTarget.value = '';
+            }} />
+            <input ref={videoInput} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={(e) => {
+              void pickVideo(e.target.files?.[0]);
+              e.currentTarget.value = '';
+            }} />
+          </div>
+          {bannerKind === 'gradient' ? (
+            <div className="profile-editor-swatches">
+              {LOOK_GRADIENTS.map((item, index) => (
+                <button key={index} aria-label={`${t('banner')} ${index + 1}`} aria-pressed={banner === index}
+                  style={{ background: `linear-gradient(125deg, ${item.from}, ${item.to})` }}
+                  onClick={() => set({ banner: index })}>
+                  {banner === index && <IconCheck size={18} />}
+                </button>
+              ))}
+            </div>
+          ) : <>
+            <BannerEditor kind={bannerKind} photo={bannerImage} video={video} pos={bannerPos} gradient={gradient} onChange={(pos) => set({ bannerPos: pos })} />
+            <button className="look-remove" onClick={removeMedia}><IconClose size={14} />{t('bannerRemove')}</button>
+          </>}
+        </section>}
+
+        {tab === 'background' && <section className="profile-editor-section" aria-label={t('background')}>
+          <button className="btn tonal" disabled={!artwork} aria-pressed={background === 'artwork'} onClick={() => set({ background: 'artwork' })}>
+            {background === 'artwork' && <IconCheck size={17} />}
+            {ru ? 'Обложка последнего трека' : 'Last played artwork'}
           </button>
-          <input ref={photoInput} type="file" accept="image/*" hidden onChange={(e) => void pickPhoto(e.target.files?.[0])} />
-          <button className={`look-swatch look-video ${bannerKind === 'video' ? 'on' : ''}`} aria-label={t('bannerVideo')} title={t('bannerVideo')} onClick={() => videoInput.current?.click()}>
-            <span>▶</span>
-          </button>
-          <input ref={videoInput} type="file" accept="video/mp4,video/webm,video/quicktime" hidden onChange={(e) => void pickVideo(e.target.files?.[0])} />
-          {LOOK_GRADIENTS.map((g, i) => {
-            const on = bannerKind === 'gradient' && banner === i;
-            return (
-              <button
-                key={i}
-                className={`look-swatch ${on ? 'on' : ''}`}
-                style={{ background: `linear-gradient(120deg, ${g.from}, ${g.to})` }}
-                aria-label={`${t('banner')} ${i + 1}`}
-                aria-pressed={on}
-                onClick={() => set({ banner: i, bannerKind: 'gradient' })}
-              >
-                {on && <IconCheck size={16} />}
+          <div className="profile-editor-swatches">
+            {LOOK_GRADIENTS.map((item, index) => (
+              <button key={index} aria-label={`${t('background')} ${index + 1}`} aria-pressed={background === index}
+                style={{ background: `linear-gradient(180deg, ${item.from}, ${item.to})` }}
+                onClick={() => set({ background: index })}>
+                {background === index && <IconCheck size={18} />}
               </button>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+          {!artwork && <p className="look-hint">{t('backgroundNeedsTrack')}</p>}
+        </section>}
 
-        {bannerKind !== 'gradient' && (
-          <>
-            <BannerEditor
-              kind={bannerKind}
-              photo={bannerImage}
-              video={video}
-              pos={bannerPos}
-              gradient={gradient}
-              onChange={(p) => set({ bannerPos: p })}
-            />
-            <button className="look-remove" onClick={removeMedia}>
-              <IconClose size={14} />
-              <span>{t('bannerRemove')}</span>
-            </button>
-          </>
-        )}
-
-        </section>
-        <section className="profile-look-section">
-        <div className="look-label">{t('background')}</div>
-        <div className="look-row">
-          <button
-            className={`look-swatch look-art ${background === 'artwork' ? 'on' : ''}`}
-            disabled={!hasArtwork}
-            aria-pressed={background === 'artwork'}
-            onClick={() => set({ background: 'artwork' })}
-          >
-            {background === 'artwork' && <IconCheck size={16} />}
-          </button>
-          {LOOK_GRADIENTS.map((g, i) => (
-            <button
-              key={i}
-              className={`look-swatch ${background === i ? 'on' : ''}`}
-              style={{ background: `linear-gradient(180deg, ${g.from}, ${g.to})` }}
-              aria-label={`${t('background')} ${i + 1}`}
-              aria-pressed={background === i}
-              onClick={() => set({ background: i })}
-            >
-              {background === i && <IconCheck size={16} />}
+        {tab === 'frame' && <section className="profile-editor-section profile-editor-frames" aria-label={t('frame')}>
+          {Array.from({ length: FRAME_COUNT }, (_, index) => (
+            <button key={index} aria-pressed={frame === index} onClick={() => set({ frame: index })}>
+              <span className={`profile-frame frame-${index}`}><Avatar avatar={profile?.avatar} name={profile?.displayName} size={44} /></span>
+              <span>{index === 0 ? t('frameNone') : `${t('frame')} ${index}`}</span>
             </button>
           ))}
-        </div>
-        <div className="look-hint">{hasArtwork ? t('backgroundHint') : t('backgroundNeedsTrack')}</div>
-
-        </section>
-        <section className="profile-look-section">
-        <div className="look-label">{t('frame')}</div>
-        <div className="look-row look-frames">
-          {Array.from({ length: FRAME_COUNT }, (_, i) => (
-            <button key={i} className={`look-frame-pick frame-${i} ${frame === i ? 'on' : ''}`} aria-pressed={frame === i} onClick={() => set({ frame: i })}>
-              <div className="profile-frame">
-                <Avatar avatar={profile?.avatar} name={profile?.displayName} size={52} />
-              </div>
-              <span>{i === 0 ? t('frameNone') : `${i}`}</span>
-            </button>
-          ))}
-        </div>
-        </section>
+        </section>}
       </div>
     </Sheet>
   );

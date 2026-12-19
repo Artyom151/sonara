@@ -1,6 +1,8 @@
 import { useAccount } from '../../account/store';
 import { useLibrary } from '../../store/library';
 import { usePlayer } from '../../store/player';
+import { LOOK_GRADIENTS, useLook } from '../../store/look';
+import { ProfileBanner } from '../components/BannerMedia';
 import { useUi } from '../../store/ui';
 import { LibraryRow } from './Likes';
 import { PlaylistCover } from '../components/MixCover';
@@ -17,6 +19,10 @@ export function Profile() {
   const likes = useLibrary((s) => s.likes.length);
   const playlists = useLibrary((s) => s.playlists);
   const recent = useLibrary((s) => s.recent.length);
+  const recentArtwork = useLibrary((s) => s.recent[0]?.artworkLarge || s.recent[0]?.artwork);
+  const frame = useLook((s) => s.frame);
+  const background = useLook((s) => s.background);
+  const backdrop = typeof background === 'number' ? LOOK_GRADIENTS[background] : undefined;
   const push = useUi((s) => s.push);
   const open = useUi((s) => s.open);
   const library = (liked: boolean) => useUi.setState((s) => ({
@@ -39,9 +45,14 @@ export function Profile() {
   };
   return (
     <div className="screen sonara-page profile-screen">
-      <header className="profile-header">
+      {user && (backdrop ? <div className="profile-wash" style={{ backgroundImage: `linear-gradient(120deg, ${backdrop.from}, ${backdrop.to})` }} /> :
+        recentArtwork && <img className="profile-wash" src={recentArtwork} alt="" />)}
+      <header className={`profile-header ${user ? 'profile-with-banner' : ''}`}>
+        {user && <ProfileBanner />}
         <button className="icon-button profile-settings" aria-label={t('settings')} onClick={() => push({ name: 'settings' })}><IconGear size={23} /></button>
-        <Avatar avatar={user?.avatar} name={user?.displayName || t('listener')} size={112} />
+        {user ? <div className={`profile-frame profile-avatar-overlap frame-${frame}`}>
+          <Avatar avatar={user.avatar} name={user.displayName || t('listener')} size={86} />
+        </div> : <Avatar name={t('listener')} size={112} />}
         <h1>{user?.displayName || t('listener')}</h1>
         {user && <p className="profile-handle">@{user.username}</p>}
         {user?.bio && <p className="profile-bio">{user.bio}</p>}

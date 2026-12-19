@@ -168,9 +168,6 @@ function AppearanceSettings() {
       </div>
       <h3>{ru ? 'Интерфейс' : 'Interface'}</h3>
       <div className="group appearance-options">
-        <Cell noicon label={t('glassStyle')}>
-          <Select value={s.glass} options={[{ value: 'clear', label: t('glassClear') }, { value: 'tinted', label: t('glassTinted') }]} onChange={(v) => s.set({ glass: v })} />
-        </Cell>
         <Cell noicon label={t('islandPlayer')} hint={t(desktop ? 'islandPlayerHintDesk' : 'islandPlayerHint')}>
           <Toggle checked={s.islandPlayer} onChange={(v) => s.set({ islandPlayer: v })} />
         </Cell>
