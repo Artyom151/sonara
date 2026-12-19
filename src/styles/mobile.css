@@ -48,6 +48,7 @@ body,
 .sonara-shell .avatar-preset { filter: grayscale(1); }
 .sonara-shell .screen { background: var(--bg); color: var(--text); }
 .sonara-shell .screen .hero-bg { filter: grayscale(1); }
+.sonara-shell .screen.settings { position: absolute; }
 .sonara-shell .settings [id^='settings-'] { scroll-margin-top: 80px; }
 
 .app.sonara-shell:not(.desk) { display: flex; flex-direction: column; }
