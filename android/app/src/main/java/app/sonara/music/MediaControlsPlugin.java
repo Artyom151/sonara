@@ -26,8 +26,14 @@ public class MediaControlsPlugin extends Plugin {
             data.put("action", action);
             if (pos >= 0) data.put("position", pos / 1000.0);
             if (arg != null) data.put("arg", arg);
-            notifyListeners("action", data);
+            notifyListeners("action", data, true);
         });
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        MediaPlaybackService.setListener(null);
+        super.handleOnDestroy();
     }
 
     @PluginMethod

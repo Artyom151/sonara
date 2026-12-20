@@ -5,18 +5,17 @@ import { api } from '../core';
 import type { Track } from '../core/types';
 import { useLibrary } from '../store/library';
 import { usePlayer } from '../store/player';
-import { isAndroid } from '.';
+import { isAndroid, isCapacitor } from '.';
 
 /**
- * Android: keeps playback alive in the background through a foreground media service
- * and mirrors the player into the system media notification / lock screen / headset buttons.
+ * Shares playback state and browse lists with the native media controls on Android and iOS.
  */
 interface MediaControlsPlugin {
   update(o: { title: string; artist: string; artwork?: string; playing: boolean; position: number; duration: number }): Promise<void>;
   stop(): Promise<void>;
   /** The current lyric line, shown in the notification and the widget ('' clears it). */
   lyric(o: { text: string }): Promise<void>;
-  /** The lists Android Auto browses (MediaPlaybackService). */
+  /** Lists available to Android Auto and CarPlay. */
   setLibrary(o: { queue?: LibItem[]; liked?: LibItem[]; recent?: LibItem[]; titles: Record<string, string> }): Promise<void>;
   addListener(
     event: 'action',
@@ -31,13 +30,13 @@ interface LibItem {
   artwork?: string;
 }
 
-if (isAndroid) {
+if (isCapacitor) {
   const MediaControls = registerPlugin<MediaControlsPlugin>('MediaControls');
 
   MediaControls.addListener('action', ({ action, position, arg }) => {
     const p = usePlayer.getState();
     switch (action) {
-      // Android Auto: a tapped entry ("liked/<key>") or a voice request.
+      // Select a track from a native browse list or handle a voice request.
       case 'playId':
         if (arg) void playFromBrowse(arg);
         return;
@@ -85,7 +84,7 @@ if (isAndroid) {
     }).catch(() => {});
   };
 
-  startLyricLine((text) => MediaControls.lyric({ text }).catch(() => {}));
+  if (isAndroid) startLyricLine((text) => MediaControls.lyric({ text }).catch(() => {}));
 
   const item = (t: Track): LibItem => ({ id: t.key, title: t.title, artist: t.artist, artwork: t.artwork });
   const lists = () => {
@@ -126,7 +125,7 @@ if (isAndroid) {
     libTimer = setTimeout(() => {
       libTimer = undefined;
       const l = lists();
-      const sig = [l.queue.length, l.queue[0]?.key, l.liked.length, l.liked[0]?.key, l.recent[0]?.key].join('|');
+      const sig = JSON.stringify([l.queue.map(item), l.liked.map(item), l.recent.map(item)]);
       if (sig === libSig) return;
       libSig = sig;
       const ru = navigator.language.toLowerCase().startsWith('ru');
@@ -139,6 +138,8 @@ if (isAndroid) {
     }, 2000);
   };
   useLibrary.subscribe(publishLibrary);
+  publishLibrary();
+  send();
 
   usePlayer.subscribe((s) => {
     publishLibrary();

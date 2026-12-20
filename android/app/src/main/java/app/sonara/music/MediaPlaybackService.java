@@ -77,6 +77,9 @@ public class MediaPlaybackService extends MediaBrowserServiceCompat {
 
     private static MediaPlaybackService instance;
     private static ActionListener listener;
+    private static String pendingAction;
+    private static long pendingPosition;
+    private static String pendingArg;
 
     private MediaSessionCompat session;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -107,6 +110,11 @@ public class MediaPlaybackService extends MediaBrowserServiceCompat {
 
     static void setListener(ActionListener l) {
         listener = l;
+        if (l != null && pendingAction != null) {
+            l.onAction(pendingAction, pendingPosition, pendingArg);
+            pendingAction = null;
+            pendingArg = null;
+        }
     }
 
     static MediaPlaybackService get() {
@@ -118,6 +126,7 @@ public class MediaPlaybackService extends MediaBrowserServiceCompat {
         super.onCreate();
         instance = this;
         createChannel();
+        restoreLibrary();
         session = new MediaSessionCompat(this, "Sonara");
         session.setCallback(new MediaSessionCompat.Callback() {
             @Override public void onPlay() { emit("play", -1); }
@@ -132,7 +141,7 @@ public class MediaPlaybackService extends MediaBrowserServiceCompat {
             @Override public void onPlayFromSearch(String query, Bundle extras) { emit("search", -1, query == null ? "" : query); }
             @Override public void onSkipToQueueItem(long id) {
                 List<Item> q = library.get(LIST_QUEUE);
-                if (q != null && id >= 0 && id < q.size()) emit("playId", -1, LIST_QUEUE + "/" + q.get(0 + (int) id).id);
+                if (q != null && id >= 0 && id < q.size()) emit("playId", -1, LIST_QUEUE + "/" + q.get((int) id).id);
             }
         });
         setSessionToken(session.getSessionToken());
@@ -160,6 +169,9 @@ public class MediaPlaybackService extends MediaBrowserServiceCompat {
         if (listener != null && action != null) {
             listener.onAction(action, pos, arg);
         } else if (action != null) {
+            pendingAction = action;
+            pendingPosition = pos;
+            pendingArg = arg;
             // The web player is not running (the widget or a car woke the service): open the app.
             Intent open = getPackageManager().getLaunchIntentForPackage(getPackageName());
             if (open != null) {
@@ -180,6 +192,11 @@ public class MediaPlaybackService extends MediaBrowserServiceCompat {
     void setList(String list, String title, List<Item> items) {
         library.put(list, items);
         listTitles.put(list, title);
+        org.json.JSONArray saved = new org.json.JSONArray();
+        for (Item item : items) saved.put(new org.json.JSONArray()
+            .put(item.id).put(item.title).put(item.artist).put(item.art));
+        getSharedPreferences("sonara_car", MODE_PRIVATE).edit()
+            .putString(list, saved.toString()).putString(list + "_title", title).apply();
         notifyChildrenChanged(ROOT);
         notifyChildrenChanged(list);
         if (LIST_QUEUE.equals(list)) {
@@ -190,6 +207,26 @@ public class MediaPlaybackService extends MediaBrowserServiceCompat {
             }
             session.setQueue(q);
             session.setQueueTitle(title);
+        }
+    }
+
+    private void restoreLibrary() {
+        var prefs = getSharedPreferences("sonara_car", MODE_PRIVATE);
+        for (String list : new String[] { LIST_QUEUE, LIST_LIKED, LIST_RECENT }) {
+            if (library.containsKey(list)) continue;
+            try {
+                var saved = new org.json.JSONArray(prefs.getString(list, "[]"));
+                List<Item> items = new ArrayList<>();
+                for (int i = 0; i < saved.length(); i++) {
+                    var item = saved.getJSONArray(i);
+                    items.add(new Item(item.getString(0), item.getString(1), item.getString(2),
+                        item.isNull(3) ? null : item.getString(3)));
+                }
+                library.put(list, items);
+                listTitles.put(list, prefs.getString(list + "_title", list));
+            } catch (org.json.JSONException ignored) {
+                // Invalid cached data will be replaced by the next library update.
+            }
         }
     }
 
@@ -240,10 +277,10 @@ public class MediaPlaybackService extends MediaBrowserServiceCompat {
         this.playing = playing;
         this.positionMs = positionMs;
         this.durationMs = durationMs;
-        if (artworkUrl != null && !artworkUrl.equals(this.artworkUrl)) {
+        if (!java.util.Objects.equals(artworkUrl, this.artworkUrl)) {
             this.artworkUrl = artworkUrl;
             this.artwork = null;
-            loadArtwork(artworkUrl);
+            if (artworkUrl != null) loadArtwork(artworkUrl);
         }
         publish();
     }
