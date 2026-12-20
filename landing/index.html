@@ -10,6 +10,7 @@
     />
     <link rel="icon" href="media/mark.svg" />
     <link rel="stylesheet" href="style.css" />
+    <script defer src="contours.js"></script>
     <script defer src="wave.js"></script>
     <script defer src="site.js"></script>
   </head>
@@ -24,61 +25,51 @@
       <symbol id="out" viewBox="0 0 24 24">
         <path d="M5 19 19 5M6 5h13v13" />
       </symbol>
-      <symbol id="play" viewBox="0 0 24 24">
-        <path
-          fill="currentColor"
-          stroke="none"
-          d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z"
-        />
-      </symbol>
     </svg>
     <main>
       <section id="top">
-        <canvas aria-hidden="true"></canvas>
-        <header>
-          <a class="brand" href="#top"
-            ><img src="media/mark.svg" alt="" />sonara</a
-          >
-          <nav id="menu">
-            <a href="#overview">Обзор</a><a href="#features">Возможности</a
-            ><a href="#faq">Вопросы</a
-            ><a href="https://github.com/Artyom151/sonara"
-              >GitHub <svg><use href="#out" /></svg
-            ></a>
-          </nav>
-          <a href="#download" class="pill small"
-            >Скачать <svg><use href="#down" /></svg
-          ></a>
-          <button
-            id="burger"
-            aria-controls="menu"
-            aria-label="Меню"
-            aria-expanded="false"
-          ></button>
-        </header>
-        <div class="intro">
-          <h1>sonara</h1>
-          <p>SoundCloud и YouTube в одном плеере</p>
-          <div class="actions">
-            <a href="#download" class="pill primary"
-              ><svg><use href="#down" /></svg> Скачать Sonara</a
+        <div class="scene">
+          <img
+            class="resolve"
+            src="media/player.webp"
+            alt="Sonara — Monster, Skillet"
+          />
+          <canvas aria-hidden="true"></canvas>
+          <header>
+            <a class="brand" href="#top"
+              ><img src="media/mark.svg" alt="" />sonara</a
             >
-            <button class="pill secondary" id="watch">
-              <svg><use href="#play" /></svg> Смотреть видео
-            </button>
+            <nav id="menu">
+              <a href="#overview">Обзор</a><a href="#features">Возможности</a
+              ><a href="#faq">Вопросы</a
+              ><a href="https://github.com/Artyom151/sonara"
+                >GitHub <svg><use href="#out" /></svg
+              ></a>
+            </nav>
+            <a href="#download" class="pill small"
+              >Скачать <svg><use href="#down" /></svg
+            ></a>
+            <button
+              id="burger"
+              aria-controls="menu"
+              aria-label="Меню"
+              aria-expanded="false"
+            ></button>
+          </header>
+          <div class="intro">
+            <h1>sonara</h1>
+            <p>SoundCloud и YouTube в одном плеере</p>
+            <div class="actions">
+              <a href="#download" class="pill primary"
+                ><svg><use href="#down" /></svg> Скачать Sonara</a
+              >
+            </div>
           </div>
-        </div>
-        <div class="base">
-          <button id="sound" aria-pressed="false">
-            <span class="bars"><i></i><i></i><i></i><i></i><i></i></span
-            ><span>Включить звук</span>
-          </button>
-          <a href="#overview" aria-label="Перейти к обзору"
-            ><svg><use href="#arrow" /></svg
-          ></a>
-          <button id="motion" aria-label="Приостановить анимацию">
-            <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" /></svg>
-          </button>
+          <div class="base">
+            <a href="#overview" aria-label="Перейти к обзору"
+              ><svg><use href="#arrow" /></svg
+            ></a>
+          </div>
         </div>
       </section>
       <section id="overview">
@@ -199,15 +190,5 @@
       <a href="#top" class="brand"><img src="media/mark.svg" alt="" />sonara</a
       ><a href="#top">Наверх ↑</a>
     </footer>
-    <audio preload="none" loop src="media/score.m4a"></audio>
-    <dialog aria-label="Видео о Sonara">
-      <button aria-label="Закрыть видео">×</button
-      ><video
-        controls
-        playsinline
-        preload="none"
-        src="media/sonara.mp4"
-      ></video>
-    </dialog>
   </body>
 </html>

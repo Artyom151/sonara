@@ -14,3 +14,6 @@ ffmpeg -y -i Sonara-landing.mp4 -vf scale=1280:720 -crf 23 -preset fast -c:a cop
 ```
 
 film.html contains the timeline. wave.js projects the point cloud for the landing and the film. Screens are demo captures of Sonara with sample listening history. Local Inter and Unbounded font licenses are in media/.
+
+## Scroll animation
+Run `sh contours.sh` here after replacing media/player.webp with a new 390:844 screen. Requires ImageMagick 7 and GNU base64. The generated monochrome map lets the particles align to UI details offline. The standalone film and its score are separate from the page.

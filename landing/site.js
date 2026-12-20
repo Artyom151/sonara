@@ -1,89 +1,121 @@
 const $ = (s) => document.querySelector(s);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const canvas = $("canvas"),
+const scene = $(".scene"),
+  canvas = $("canvas"),
   draw = ribbon(canvas, true),
-  motion = $("#motion"),
-  audio = $("audio"),
-  sound = $("#sound"),
-  dialog = $("dialog"),
-  video = $("video");
-let paused = reduced.matches,
-  visible = true,
-  last = 0,
+  download = $("#download");
+const intro = $(".intro"),
+  base = $(".base"),
+  player = $(".resolve");
+const ease = (x) => {
+  x = Math.max(0, Math.min(1, x));
+  return x * x * (3 - 2 * x);
+};
+let progress = 0,
   clock = 0,
-  raf,
+  last = 0,
+  raf = 0,
   pan = 0,
-  target = 0;
-function animate(now) {
-  if (!paused && visible && !dialog.open && !document.hidden) {
-    clock += Math.min(0.05, (now - last) / 1000);
-    pan += (target - pan) * 0.05;
-    last = now;
-    draw(clock, 1, pan);
-    raf = requestAnimationFrame(animate);
+  target = 0,
+  dirty = true;
+const reveals = [
+  ...document.querySelectorAll(
+    ".copy,.stage,#features h2,.features,.display,#faq h2,details,#download h2,#download .choices a",
+  ),
+];
+function update(now) {
+  raf = 0;
+  if (document.hidden) return;
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  const height = scene.clientHeight;
+  const travel = $("#top").offsetHeight - height;
+  const goal = travel > 0 ? Math.min(1, Math.max(0, scrollY / travel)) : 0;
+  // Dampen wheel steps without delaying anchors or the end of the sticky scene.
+  const delta = goal - progress;
+  progress =
+    reduced.matches || Math.abs(delta) < 0.0008 || scrollY > travel
+      ? goal
+      : progress + delta * (1 - Math.exp(-dt * 21));
+  const bottom = download.getBoundingClientRect().top < innerHeight;
+  const hero = scene.getBoundingClientRect().bottom > 0;
+  if (dirty || delta) {
+    const fade = ease(progress / 0.23);
+    intro.style.opacity = base.style.opacity = 1 - fade;
+    intro.style.translate = "0 " + -fade * 60 + "px";
+    intro.inert = base.inert = fade > 0.97;
+    player.style.opacity = ease((progress - 0.81) / 0.14);
+    if (dirty)
+      for (const el of reveals) {
+        const rect = el.getBoundingClientRect();
+        const amount = reduced.matches
+          ? 1
+          : ease(
+              (innerHeight - rect.top + 48) / Math.min(innerHeight * 0.42, 330),
+            );
+        el.style.opacity = 0.15 + 0.85 * amount;
+        el.style.transform =
+          "translateY(" +
+          (1 - amount) * 36 +
+          "px) scale(" +
+          (1 - (1 - amount) * 0.035) +
+          ")";
+      }
+    const tilt = (el) =>
+      reduced.matches
+        ? 0
+        : Math.min(
+            1,
+            Math.max(
+              -1,
+              (el.getBoundingClientRect().top +
+                el.offsetHeight / 2 -
+                innerHeight / 2) /
+                innerHeight,
+            ),
+          );
+    $(".phone").style.rotate = tilt($(".stage")) * 14 + "deg";
+
+    $(".display img").style.rotate = "x " + tilt($(".display")) * 22 + "deg";
+    dirty = false;
   }
-}
-function refresh() {
-  cancelAnimationFrame(raf);
-  motion.setAttribute(
-    "aria-label",
-    paused ? "Включить анимацию" : "Приостановить анимацию",
-  );
-  motion.innerHTML = paused
-    ? '<svg><use href="#play"/></svg>'
-    : '<svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14"/></svg>';
-  raf = requestAnimationFrame(animate);
-}
-function resize() {
+  if (!hero && !bottom) return;
+  const host = hero ? scene : download;
+  if (canvas.parentElement !== host) host.prepend(canvas);
   const scale = Math.min(devicePixelRatio * 1.35, 1700 / innerWidth, 2);
-  canvas.width = canvas.clientWidth * scale;
-  canvas.height = canvas.clientHeight * scale;
-  draw(clock, 1, pan);
+  const w = Math.floor(host.clientWidth * scale),
+    h = Math.floor(host.clientHeight * scale);
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  if (!reduced.matches) {
+    clock += dt;
+    pan += (target - pan) * 0.05;
+  }
+  const gather = hero ? ease((progress - 0.045) / 0.33) : 0;
+  const shape = hero ? ease((progress - 0.48) / 0.34) : 0;
+  canvas.style.opacity = hero
+    ? 1 - ease((progress - 0.84) / 0.12) * 0.88
+    : 0.42;
+  draw(clock, 1, pan, gather, shape, player.offsetHeight / height);
+  if (!reduced.matches) raf = requestAnimationFrame(update);
 }
-resize();
-window.addEventListener("resize", resize);
+function schedule() {
+  dirty = true;
+  if (!raf) raf = requestAnimationFrame(update);
+}
+window.addEventListener("scroll", schedule, { passive: true });
+window.addEventListener("resize", schedule);
 window.addEventListener(
   "pointermove",
   (e) => (target = (e.clientX / innerWidth - 0.5) * 0.12),
 );
-new IntersectionObserver(([entry]) => {
-  visible = entry.isIntersecting;
-  refresh();
-}).observe(canvas);
-document.addEventListener("visibilitychange", refresh);
-motion.onclick = () => {
-  paused = !paused;
-  refresh();
-};
-reduced.onchange = () => {
-  paused = reduced.matches;
-  refresh();
-};
-audio.volume = 0.55;
-sound.onclick = () => (audio.paused ? audio.play() : audio.pause());
-audio.onplay = audio.onpause = () => {
-  sound.lastElementChild.textContent = audio.paused
-    ? "Включить звук"
-    : "Выключить звук";
-  sound.setAttribute("aria-pressed", String(!audio.paused));
-};
-let resume;
-$("#watch").onclick = () => {
-  resume = !audio.paused;
-  audio.pause();
-  dialog.showModal();
-  refresh();
-  video.currentTime = 0;
-  video.play().catch(() => {});
-};
-dialog.onclick = (e) => {
-  if (e.target !== video) dialog.close();
-};
-dialog.onclose = () => {
-  video.pause();
-  if (resume) audio.play();
-  refresh();
-};
+document.addEventListener("visibilitychange", schedule);
+document.addEventListener("toggle", schedule, true);
+reduced.onchange = schedule;
+document.fonts.ready.then(schedule);
+schedule();
 const burger = $("#burger"),
   menu = $("nav");
 function openMenu(open) {
@@ -135,21 +167,4 @@ for (const [label, file] of Object.entries(files)) {
   a.insertAdjacentHTML("beforeend", '<svg><use href="#down"/></svg>');
   $("#download .choices").append(a);
 }
-if (!reduced.matches) {
-  const show = new IntersectionObserver((entries) => {
-    for (const e of entries)
-      if (e.isIntersecting) {
-        e.target.animate(
-          [
-            { opacity: 0, translate: "0 42px" },
-            { opacity: 1, translate: "0" },
-          ],
-          { duration: 780, easing: "cubic-bezier(.16,1,.3,1)" },
-        );
-        show.unobserve(e.target);
-      }
-  });
-  document
-    .querySelectorAll("h2,.stage,.display,details")
-    .forEach((el) => show.observe(el));
-}
+reveals.push(...document.querySelectorAll("#download .choices a"));

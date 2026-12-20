@@ -66,7 +66,7 @@ svg {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#top {
+.scene {
   height: 100svh;
   min-height: 620px;
   position: relative;
@@ -90,7 +90,6 @@ nav,
 .actions,
 .pill,
 .brand,
-#sound,
 .choices,
 .releases {
   display: flex;
@@ -183,15 +182,6 @@ h1 {
   justify-content: center;
   gap: 12px;
 }
-.secondary {
-  background: #12131bc9;
-  color: white;
-  box-shadow: inset 0 0 0 1px #ffffff42;
-  backdrop-filter: blur(16px);
-}
-.secondary svg {
-  width: 16px;
-}
 .pill:hover,
 .choices > *:hover {
   background: #316bff;
@@ -220,8 +210,7 @@ h1 {
   bottom: 4.5vh;
   color: #d4d5dd;
 }
-.base > a,
-#motion {
+.base > a {
   width: 44px;
   height: 44px;
   display: grid;
@@ -230,52 +219,6 @@ h1 {
 .base > a svg {
   width: 26px;
   height: 26px;
-}
-#motion {
-  border: 1px solid #ffffff45;
-  border-radius: 50%;
-}
-#motion svg {
-  stroke-width: 2.6;
-  width: 17px;
-}
-#sound {
-  gap: 12px;
-  min-height: 44px;
-}
-.bars {
-  display: flex;
-  gap: 3px;
-  align-items: center;
-}
-.bars i {
-  width: 2px;
-  height: 8px;
-  background: #f6f3ef;
-  border-radius: 2px;
-}
-.bars i:nth-child(2) {
-  height: 16px;
-  animation-delay: -0.4s;
-}
-.bars i:nth-child(3) {
-  height: 23px;
-  animation-delay: -0.2s;
-}
-.bars i:nth-child(4) {
-  height: 13px;
-  animation-delay: -0.6s;
-}
-[aria-pressed="true"] .bars i {
-  animation-name: level;
-  animation-duration: 0.65s;
-  animation-iteration-count: infinite;
-  animation-direction: alternate;
-}
-@keyframes level {
-  to {
-    transform: scaleY(0.28);
-  }
 }
 section:not(#top) {
   padding: clamp(70px, 8vw, 156px) 8vw;
@@ -454,31 +397,6 @@ details p {
 footer {
   height: 110px;
 }
-dialog {
-  background: transparent;
-  border: none;
-  padding: 48px 0 0;
-  width: min(94vw, 150vh);
-  overflow: visible;
-}
-dialog::backdrop {
-  background: #000e;
-}
-dialog button {
-  position: absolute;
-  right: 0;
-  top: 0;
-  font-size: 32px;
-  color: white;
-  width: 44px;
-}
-video {
-  width: 100%;
-  display: block;
-}
-body:has(dialog[open]) {
-  overflow: hidden;
-}
 @media (max-width: 850px) {
   header {
     height: 79px;
@@ -571,9 +489,6 @@ body:has(dialog[open]) {
     font-size: 12px;
     bottom: 22px;
   }
-  #sound {
-    gap: 8px;
-  }
   .stage {
     height: 129vw;
   }
@@ -635,4 +550,48 @@ body:has(dialog[open]) {
   .small {
     padding: 0 12px;
   }
+}
+.scene {
+  height: 100svh;
+  min-height: 0;
+}
+.resolve {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  height: min(78svh, 160vw, calc(100svh - 166px));
+  border-radius: 11% / 5%;
+  opacity: 0;
+  pointer-events: none;
+  box-shadow:
+    0 0 0 1px #ffffff38,
+    0 30px 90px #245eff28;
+}
+#download {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+#download canvas {
+  opacity: 0.42;
+  pointer-events: none;
+  mask-image: linear-gradient(to right, #000, transparent 42% 58%, #000);
+}
+@media (prefers-reduced-motion: no-preference) and (min-height: 480px) {
+  #top {
+    height: 290svh;
+  }
+  .scene {
+    position: sticky;
+    top: 0;
+  }
+}
+@media (max-height: 479px) {
+  .scene {
+    height: 520px;
+  }
+}
+.display {
+  perspective: 1300px;
 }
