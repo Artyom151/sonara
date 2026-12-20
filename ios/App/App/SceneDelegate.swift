@@ -35,7 +35,7 @@ final class SonaraBridgeController: CAPBridgeViewController {
 final class SonaraMediaControls: CAPPlugin, CAPBridgedPlugin {
     let identifier = "SonaraMediaControls"
     let jsName = "MediaControls"
-    let pluginMethods = ["update", "stop", "setLibrary"].map {
+    let pluginMethods: [CAPPluginMethod] = ["update", "stop", "setLibrary"].compactMap {
         CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise)
     }
     static weak var current: SonaraMediaControls?
@@ -140,7 +140,7 @@ final class CarPlaySceneDelegate: UIResponder, CPTemplateApplicationSceneDelegat
         interfaceController.setRootTemplate(list, animated: false, completion: nil)
     }
 
-    func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnect interfaceController: CPInterfaceController) {
+    func templateApplicationScene(_ scene: CPTemplateApplicationScene, didDisconnectInterfaceController interfaceController: CPInterfaceController) {
         SonaraMediaControls.refreshCar = nil
         library = nil
         controller = nil
