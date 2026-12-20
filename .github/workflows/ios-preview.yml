@@ -26,6 +26,7 @@ jobs:
             -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath simulator-build CODE_SIGNING_ALLOWED=NO build
       - name: Capture the Sonara home screen
+        timeout-minutes: 5
         run: |
           DEVICE_ID="$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
@@ -39,11 +40,21 @@ jobs:
                       sys.exit(0)
           sys.exit("No iOS 26 iPhone simulator is installed")
           ')"
+          APP_PATH=simulator-build/Build/Products/Debug-iphonesimulator/App.app
           xcrun simctl boot "$DEVICE_ID"
-          xcrun simctl bootstatus "$DEVICE_ID" -b
-          xcrun simctl status_bar "$DEVICE_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100
-          xcrun simctl install "$DEVICE_ID" simulator-build/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch "$DEVICE_ID" app.sonara.music
+          # The simulator can launch apps while optional migration tasks are still running.
+          for attempt in {1..30}; do
+            if xcrun simctl install "$DEVICE_ID" "$APP_PATH" &&
+               xcrun simctl launch "$DEVICE_ID" app.sonara.music; then
+              break
+            fi
+            if [[ "$attempt" == 30 ]]; then
+              xcrun simctl list devices
+              exit 1
+            fi
+            sleep 5
+          done
+          xcrun simctl status_bar "$DEVICE_ID" override --time '9:41' --dataNetwork wifi --wifiMode active --wifiBars 3 --batteryState unplugged --batteryLevel 100 || true
           sleep 8
           xcrun simctl io "$DEVICE_ID" screenshot sonara-ios26.png
       - uses: actions/upload-artifact@v4
