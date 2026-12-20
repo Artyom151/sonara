@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Sonara — SoundCloud и YouTube в одном плеере</title>
+    <meta
+      name="description"
+      content="Собирай музыку с SoundCloud и YouTube в Sonara. Настрой свою волну, читай тексты песен и слушай музыку на телефоне и компьютере."
+    />
+    <link rel="icon" href="media/mark.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="wave.js"></script>
+    <script defer src="site.js"></script>
+  </head>
+  <body>
+    <svg style="display: none" xmlns="http://www.w3.org/2000/svg">
+      <symbol id="down" viewBox="0 0 24 24">
+        <path d="M12 3v13m-6-6 6 6 6-6M4 16v4h16v-4" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M12 3v18m-7-7 7 7 7-7" />
+      </symbol>
+      <symbol id="out" viewBox="0 0 24 24">
+        <path d="M5 19 19 5M6 5h13v13" />
+      </symbol>
+      <symbol id="play" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M5 4Q5 1 8 3L21 11Q23 12 21 13L8 21Q5 23 5 20Z"
+        />
+      </symbol>
+    </svg>
+    <main>
+      <section id="top">
+        <canvas aria-hidden="true"></canvas>
+        <header>
+          <a class="brand" href="#top"
+            ><img src="media/mark.svg" alt="" />sonara</a
+          >
+          <nav id="menu">
+            <a href="#overview">Обзор</a><a href="#features">Возможности</a
+            ><a href="#faq">Вопросы</a
+            ><a href="https://github.com/Artyom151/sonara"
+              >GitHub <svg><use href="#out" /></svg
+            ></a>
+          </nav>
+          <a href="#download" class="pill small"
+            >Скачать <svg><use href="#down" /></svg
+          ></a>
+          <button
+            id="burger"
+            aria-controls="menu"
+            aria-label="Меню"
+            aria-expanded="false"
+          ></button>
+        </header>
+        <div class="intro">
+          <h1>sonara</h1>
+          <p>SoundCloud и YouTube в одном плеере</p>
+          <div class="actions">
+            <a href="#download" class="pill primary"
+              ><svg><use href="#down" /></svg> Скачать Sonara</a
+            >
+            <button class="pill secondary" id="watch">
+              <svg><use href="#play" /></svg> Смотреть видео
+            </button>
+          </div>
+        </div>
+        <div class="base">
+          <button id="sound" aria-pressed="false">
+            <span class="bars"><i></i><i></i><i></i><i></i><i></i></span
+            ><span>Включить звук</span>
+          </button>
+          <a href="#overview" aria-label="Перейти к обзору"
+            ><svg><use href="#arrow" /></svg
+          ></a>
+          <button id="motion" aria-label="Приостановить анимацию">
+            <svg viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" /></svg>
+          </button>
+        </div>
+      </section>
+      <section id="overview">
+        <div class="copy">
+          <small>01 / Обзор</small>
+          <h2>На своей<br />волне</h2>
+          <p>
+            Знакомые треки или новые имена? Выбирай, как часто слышать любимых
+            артистов и сколько места оставить для открытий.
+          </p>
+          <div class="choices">
+            <button aria-pressed="true" data-view="wave">Моя волна</button
+            ><button aria-pressed="false" data-view="home">Главная</button
+            ><button aria-pressed="false" data-view="player">Плеер</button>
+          </div>
+        </div>
+        <div class="stage">
+          <img
+            class="phone"
+            src="media/wave.webp"
+            alt="Настройки волны в Sonara"
+            loading="lazy"
+          />
+        </div>
+      </section>
+      <section id="features">
+        <small>02 / Возможности</small>
+        <h2>Внутри плеера</h2>
+        <div class="features">
+          <div>
+            <button aria-pressed="true" data-view="desktop">
+              На компьютере
+            </button>
+            <p>
+              Управляй воспроизведением слева, а справа смотри очередь, читай
+              текст песни или открывай комментарии.
+            </p>
+          </div>
+          <div>
+            <button aria-pressed="false" data-view="player-queue">
+              Очередь
+            </button>
+            <p>
+              Поставь трек следующим или добавь в конец очереди, не прерывая
+              музыку.
+            </p>
+          </div>
+          <div>
+            <button aria-pressed="false" data-view="library">Медиатека</button>
+            <p>
+              Открывай избранное, загрузки и свои плейлисты в одном разделе.
+            </p>
+          </div>
+        </div>
+        <div class="display">
+          <img
+            loading="lazy"
+            src="media/desktop.webp"
+            alt="Плеер Sonara на компьютере"
+          />
+        </div>
+      </section>
+      <section id="faq">
+        <div>
+          <small>03 / Вопросы</small>
+          <h2>О Sonara</h2>
+        </div>
+        <div>
+          <details>
+            <summary>Откуда берётся музыка?</summary>
+            <p>
+              Sonara ищет треки на SoundCloud и YouTube. Доступность записей
+              зависит от источника и региона.
+            </p>
+          </details>
+          <details>
+            <summary>Как работает «Моя волна»?</summary>
+            <p>
+              Подборка учитывает историю прослушиваний, лайки и пропуски. В
+              настройках волны можно менять энергичность и выбирать между
+              популярными и редкими треками.
+            </p>
+          </details>
+          <details>
+            <summary>Можно слушать без интернета?</summary>
+            <p>
+              Да, если трек удалось заранее скачать. Сохранённые композиции
+              находятся в разделе «Загрузки» медиатеки.
+            </p>
+          </details>
+          <details>
+            <summary>У всех треков есть текст?</summary>
+            <p>
+              Нет, это зависит от записи. Если доступен текст с временными
+              метками, плеер подсвечивает текущую строку.
+            </p>
+          </details>
+          <details>
+            <summary>Как установить Sonara на iPhone?</summary>
+            <p>
+              В сборке для iOS файл IPA без подписи. Для установки понадобится
+              подписать его самостоятельно, например через AltStore.
+            </p>
+          </details>
+        </div>
+      </section>
+      <section id="download">
+        <small>04 / Скачать</small>
+        <h2>Слушай в Sonara</h2>
+        <p>Выбери устройство, чтобы скачать сборку 2.0.2</p>
+        <div class="choices"></div>
+        <a class="releases" href="https://github.com/Artyom151/sonara/releases"
+          >Все версии на GitHub <svg><use href="#out" /></svg
+        ></a>
+      </section>
+    </main>
+    <footer>
+      <a href="#top" class="brand"><img src="media/mark.svg" alt="" />sonara</a
+      ><a href="#top">Наверх ↑</a>
+    </footer>
+    <audio preload="none" loop src="media/score.m4a"></audio>
+    <dialog aria-label="Видео о Sonara">
+      <button aria-label="Закрыть видео">×</button
+      ><video
+        controls
+        playsinline
+        preload="none"
+        src="media/sonara.mp4"
+      ></video>
+    </dialog>
+  </body>
+</html>

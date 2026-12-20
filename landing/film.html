@@ -1,0 +1,105 @@
+<!doctype html><meta charset="utf-8" /><link
+  rel="stylesheet"
+  href="style.css"
+/>
+<canvas width="1920" height="1080"></canvas>
+<script src="wave.js"></script>
+<script>
+  const canvas = document.querySelector("canvas"),
+    c = canvas.getContext("2d"),
+    wave = ribbon(canvas);
+  const imgs = ["home", "player", "wave", "desktop", "mark"].map((name) => {
+    let i = new Image();
+    i.src = "media/" + name + (name === "mark" ? ".svg" : ".webp");
+    return i;
+  });
+  const ready = Promise.all([
+    ...imgs.map((i) => i.decode()),
+    document.fonts.load("320 120px Unbounded"),
+    document.fonts.load("500 80px Inter", "Волна"),
+  ]);
+  const ease = (x) =>
+    0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, x)));
+  function frame(t) {
+    const flight = [3, 6, 9, 12].reduce(
+      (v, n) => v + Math.exp(-((t - n) ** 2) * 14),
+      0,
+    );
+    wave(t * 1.6 + flight, 1 + flight * 2, 0.15 * Math.sin(t));
+    c.globalCompositeOperation = "destination-over";
+    c.fillStyle = "#070709";
+    c.fillRect(0, 0, 1920, 1080);
+    c.globalCompositeOperation = "source-over";
+    const scene = Math.floor(t / 3),
+      u = t % 3,
+      enter = ease(u / 0.62),
+      leave = ease((u - 2.42) / 0.58),
+      alpha = enter - leave;
+    c.save();
+    c.globalAlpha = alpha;
+    function title(txt, x, y, size, brand = false) {
+      c.save();
+      c.translate(x, y + 80 * (1 - alpha));
+      c.scale(1 + leave * 0.3, 1 + leave * 0.3);
+      c.font =
+        (brand ? "320 " : "500 ") +
+        size +
+        "px " +
+        (brand ? "Unbounded" : "Inter");
+      c.letterSpacing = -size * 0.06 + "px";
+      c.textAlign = "center";
+      c.fillStyle = "#f6f3ef";
+      c.fillText(txt, 0, 0);
+      c.restore();
+    }
+    function shot(i, x, y, w, rotation) {
+      const img = imgs[i],
+        h = (w * img.height) / img.width;
+      c.save();
+      c.translate(x, y);
+      c.rotate(rotation);
+      c.beginPath();
+      c.roundRect(-w / 2, -h / 2, w, h, 34);
+      c.shadowColor = "#000";
+      c.shadowBlur = 65;
+      c.fillStyle = "#111";
+      c.fill();
+      c.shadowBlur = 0;
+      c.strokeStyle = "#777";
+      c.lineWidth = 4;
+      c.stroke();
+      c.clip();
+      c.drawImage(img, -w / 2, -h / 2, w, h);
+      c.restore();
+    }
+    if (scene === 0) {
+      title("На своей волне", 960, 490, 166 + u * 5);
+    }
+    if (scene === 1) {
+      for (const i of [0, 2, 1])
+        shot(
+          i,
+          960 + (i - 1) * (490 + 20 * u),
+          540 +
+            Math.abs(i - 1) * 65 +
+            1200 * (1 - ease((u - i * 0.08) / 0.65) - leave),
+          420,
+          (i - 1) * (0.19 - u * 0.025),
+        );
+    }
+    if (scene === 2) {
+      title("На большом экране", 960, 156, 98);
+      shot(3, 960, 620 + 800 * (1 - enter), 1170 + u * 52, 0);
+    }
+    if (scene === 3) {
+      shot(2, 510, 540, 435 + u * 6, 0.11 - u * 0.05);
+      title("Настрой волну", 1330, 456, 111);
+      title("под себя", 1330, 584, 111);
+    }
+    if (scene === 4) {
+      c.drawImage(imgs[4], 832, 125, 256, 256);
+      title("sonara", 960, 555, 240, true);
+    }
+    c.restore();
+  }
+</script>
