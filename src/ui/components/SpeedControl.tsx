@@ -4,6 +4,7 @@ import { setRate } from '../../player/engine';
 import { usePlayer } from '../../store/player';
 import { useSettings } from '../../store/settings';
 import { useT } from '../i18n';
+import { haptic, hapticThrottle } from '../haptics';
 import { Toggle } from './controls';
 
 /**
@@ -36,7 +37,10 @@ function Presets({ rate }: { rate: number }) {
     const r = box.current!.getBoundingClientRect();
     const i = Math.min(PRESETS.length - 1, Math.max(0, Math.floor(((clientX - r.left) / r.width) * PRESETS.length)));
     // The live value, not the rendered one: a fast slide must not compare against a stale render.
-    if (PRESETS[i] !== usePlayer.getState().rate) setRate(PRESETS[i]);
+    if (PRESETS[i] !== usePlayer.getState().rate) {
+      haptic('snap');
+      setRate(PRESETS[i]);
+    }
   };
   return (
     <div
@@ -92,8 +96,16 @@ function Dial({ rate }: { rate: number }) {
         e.currentTarget.setPointerCapture(e.pointerId);
         start.current = { x: e.clientX, rate };
       }}
-      // Dragging the ruler to the left speeds up, as with a physical dial.
-      onPointerMove={(e) => start.current && setRate(start.current.rate - ((e.clientX - start.current.x) / TICK) * STEP)}
+      onPointerMove={(e) => {
+        if (!start.current) return;
+        const next = Math.min(MAX, Math.max(MIN, Math.round((start.current.rate - ((e.clientX - start.current.x) / TICK) * STEP) / STEP) * STEP));
+        const prev = usePlayer.getState().rate;
+        if (Math.abs(next - prev) >= STEP * 0.5) {
+          if (Math.abs(next - 1) < 0.001 || next <= MIN || next >= MAX) haptic('snap');
+          else hapticThrottle('selection', 45, 'speed-dial');
+          setRate(next);
+        }
+      }}
       onPointerUp={() => (start.current = null)}
       onPointerCancel={() => (start.current = null)}
     >

@@ -9,12 +9,22 @@ import { useT } from '../i18n';
 import { IconGrab, IconPause, IconPlay } from '../icons';
 import { WaveOrb } from './WaveOrb';
 
-const cssVar = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const cssVar = (name: string) => getComputedStyle(document.body).getPropertyValue(name).trim();
 
-/** Vivid palette for the orb: artwork colours re-toned to a bright mid tone, then the accent palette. */
+/** Converts any hex colour to a neutral gray so the orb matches the graphite theme. */
+const toGray = (hex: string) => {
+  const m = hex.replace('#', '').trim();
+  if (!/^[0-9a-f]{3,8}$/i.test(m)) return hex;
+  const full = m.length === 3 ? m.replace(/./g, '$&$&') : m.slice(0, 6);
+  const n = parseInt(full, 16);
+  const l = Math.min(255, Math.max(0, Math.round(0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255))));
+  return `#${((1 << 24) | (l << 16) | (l << 8) | l).toString(16).slice(1)}`;
+};
+
+/** Neutral graphite palette for the orb: artwork colours re-toned to grayscale, then the accent palette. */
 export function useWaveColors() {
   const artwork = usePlayer((s) => s.queue[s.index]?.artwork);
-  const [colors, setColors] = useState<string[]>(['#ff9f0a', '#ff375f', '#bf5af2', '#ffd60a']);
+  const [colors, setColors] = useState<string[]>(['#f2f2f2', '#a8a8a8', '#5c5c5c', '#d0d0d0']);
   useEffect(() => {
     let alive = true;
     (async () => {
@@ -22,12 +32,12 @@ export function useWaveColors() {
       if (artwork) {
         for (const c of (await imageColors(artwork)).slice(0, 3)) {
           const p = playerBackdrop([c]);
-          list.push(p.card, p.top);
+          list.push(toGray(p.card), toGray(p.top));
         }
       }
       for (const v of ['--accent', '--accent-tertiary', '--accent-strong', '--accent-secondary']) {
         const x = cssVar(v);
-        if (/^#[0-9a-f]{6}$/i.test(x)) list.push(x);
+        if (/^#[0-9a-f]{6}$/i.test(x)) list.push(toGray(x));
       }
       if (alive && list.length >= 4) setColors(list.slice(0, 4));
     })();

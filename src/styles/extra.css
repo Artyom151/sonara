@@ -1,64 +1,228 @@
-/* Startup animation */
+/* Startup animation (strict monochrome black & white) */
 .splash {
+  --sp-bg: #050506;
+  --sp-bg-mid: #101012;
+  --sp-bg-core: #1d1d20;
+  --sp-ink: #fafafa;
+  --sp-mid: #8e8e93;
+  --sp-dim: #3a3a3f;
+  --sp-line: rgba(255, 255, 255, 0.11);
+  --sp-line-soft: rgba(255, 255, 255, 0.055);
   position: fixed;
   inset: 0;
   z-index: 1000;
   width: 100%;
+  height: 100%;
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at center, #202631 0%, #0c0e13 48%, #08090c 90%);
+  background: radial-gradient(circle at 50% 48%, var(--sp-bg-core) 0%, var(--sp-bg-mid) 36%, var(--sp-bg) 78%);
+  color: var(--sp-ink);
   overflow: hidden;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+:root[data-theme='light'] .splash {
+  color-scheme: light;
+  --sp-bg: #f6f6f7;
+  --sp-bg-mid: #fefefe;
+  --sp-bg-core: #ffffff;
+  --sp-ink: #09090b;
+  --sp-mid: #6e6e75;
+  --sp-dim: #c9c9cf;
+  --sp-line: rgba(9, 9, 11, 0.12);
+  --sp-line-soft: rgba(9, 9, 11, 0.055);
+  background: radial-gradient(circle at 50% 48%, var(--sp-bg-core) 0%, var(--sp-bg-mid) 44%, var(--sp-bg) 88%);
+}
+.splash-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.055;
+  pointer-events: none;
+  background-image: radial-gradient(var(--sp-ink) 0.55px, transparent 0.55px);
+  background-size: 6px 6px;
+  mask-image: radial-gradient(circle at 50% 50%, black 15%, transparent 72%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, black 15%, transparent 72%);
+}
+.splash-orbit {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  border: 1px solid var(--sp-line-soft);
+}
+.splash-orbit-outer {
+  width: min(86vw, 560px);
+  aspect-ratio: 1;
+  border-top-color: var(--sp-line);
+  border-right-color: transparent;
+  border-bottom-color: var(--sp-line-soft);
+  border-left-color: transparent;
+  animation: splash-orbit-spin 2.4s cubic-bezier(.22, .8, .2, 1) both;
+}
+.splash-orbit-mid {
+  width: min(58vw, 370px);
+  aspect-ratio: 1;
+  border: 1px dashed var(--sp-line);
+  opacity: 0;
+  animation: splash-orbit-counter 2.4s 0.1s cubic-bezier(.22, .8, .2, 1) both;
+}
+.splash-star-halo {
+  position: absolute;
+  width: min(64vw, 390px);
+  aspect-ratio: 1;
+  background: var(--sp-ink);
+  opacity: 0;
+  pointer-events: none;
+  -webkit-mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="none" stroke="black" stroke-width=".32" d="M99.70 50.00 L99.53 51.95 L99.03 53.86 L98.25 55.71 L97.25 57.48 L96.10 59.17 L94.89 60.78 L93.71 62.33 L92.62 63.85 L91.69 65.38 L90.93 66.95 L90.35 68.60 L89.93 70.35 L89.62 72.19 L89.36 74.12 L89.08 76.11 L88.70 78.12 L88.16 80.08 L87.40 81.94 L86.40 83.65 L85.14 85.14 L83.65 86.40 L81.94 87.40 L80.08 88.16 L78.12 88.70 L76.11 89.08 L74.12 89.36 L72.19 89.62 L70.35 89.93 L68.60 90.35 L66.95 90.93 L65.38 91.69 L63.85 92.62 L62.33 93.71 L60.78 94.89 L59.17 96.10 L57.48 97.25 L55.71 98.25 L53.86 99.03 L51.95 99.53 L50.00 99.70 L48.05 99.53 L46.14 99.03 L44.29 98.25 L42.52 97.25 L40.83 96.10 L39.22 94.89 L37.67 93.71 L36.15 92.62 L34.62 91.69 L33.05 90.93 L31.40 90.35 L29.65 89.93 L27.81 89.62 L25.88 89.36 L23.89 89.08 L21.88 88.70 L19.92 88.16 L18.06 87.40 L16.35 86.40 L14.86 85.14 L13.60 83.65 L12.60 81.94 L11.84 80.08 L11.30 78.12 L10.92 76.11 L10.64 74.12 L10.38 72.19 L10.07 70.35 L9.65 68.60 L9.07 66.95 L8.31 65.38 L7.38 63.85 L6.29 62.33 L5.11 60.78 L3.90 59.17 L2.75 57.48 L1.75 55.71 L0.97 53.86 L0.47 51.95 L0.30 50.00 L0.47 48.05 L0.97 46.14 L1.75 44.29 L2.75 42.52 L3.90 40.83 L5.11 39.22 L6.29 37.67 L7.38 36.15 L8.31 34.62 L9.07 33.05 L9.65 31.40 L10.07 29.65 L10.38 27.81 L10.64 25.88 L10.92 23.89 L11.30 21.88 L11.84 19.92 L12.60 18.06 L13.60 16.35 L14.86 14.86 L16.35 13.60 L18.06 12.60 L19.92 11.84 L21.88 11.30 L23.89 10.92 L25.88 10.64 L27.81 10.38 L29.65 10.07 L31.40 9.65 L33.05 9.07 L34.62 8.31 L36.15 7.38 L37.67 6.29 L39.22 5.11 L40.83 3.90 L42.52 2.75 L44.29 1.75 L46.14 0.97 L48.05 0.47 L50.00 0.30 L51.95 0.47 L53.86 0.97 L55.71 1.75 L57.48 2.75 L59.17 3.90 L60.78 5.11 L62.33 6.29 L63.85 7.38 L65.38 8.31 L66.95 9.07 L68.60 9.65 L70.35 10.07 L72.19 10.38 L74.12 10.64 L76.11 10.92 L78.12 11.30 L80.08 11.84 L81.94 12.60 L83.65 13.60 L85.14 14.86 L86.40 16.35 L87.40 18.06 L88.16 19.92 L88.70 21.88 L89.08 23.89 L89.36 25.88 L89.62 27.81 L89.93 29.65 L90.35 31.40 L90.93 33.05 L91.69 34.62 L92.62 36.15 L93.71 37.67 L94.89 39.22 L96.10 40.83 L97.25 42.52 L98.25 44.29 L99.03 46.14 L99.53 48.05Z"/></svg>') center / contain no-repeat;
+  mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="none" stroke="black" stroke-width=".32" d="M99.70 50.00 L99.53 51.95 L99.03 53.86 L98.25 55.71 L97.25 57.48 L96.10 59.17 L94.89 60.78 L93.71 62.33 L92.62 63.85 L91.69 65.38 L90.93 66.95 L90.35 68.60 L89.93 70.35 L89.62 72.19 L89.36 74.12 L89.08 76.11 L88.70 78.12 L88.16 80.08 L87.40 81.94 L86.40 83.65 L85.14 85.14 L83.65 86.40 L81.94 87.40 L80.08 88.16 L78.12 88.70 L76.11 89.08 L74.12 89.36 L72.19 89.62 L70.35 89.93 L68.60 90.35 L66.95 90.93 L65.38 91.69 L63.85 92.62 L62.33 93.71 L60.78 94.89 L59.17 96.10 L57.48 97.25 L55.71 98.25 L53.86 99.03 L51.95 99.53 L50.00 99.70 L48.05 99.53 L46.14 99.03 L44.29 98.25 L42.52 97.25 L40.83 96.10 L39.22 94.89 L37.67 93.71 L36.15 92.62 L34.62 91.69 L33.05 90.93 L31.40 90.35 L29.65 89.93 L27.81 89.62 L25.88 89.36 L23.89 89.08 L21.88 88.70 L19.92 88.16 L18.06 87.40 L16.35 86.40 L14.86 85.14 L13.60 83.65 L12.60 81.94 L11.84 80.08 L11.30 78.12 L10.92 76.11 L10.64 74.12 L10.38 72.19 L10.07 70.35 L9.65 68.60 L9.07 66.95 L8.31 65.38 L7.38 63.85 L6.29 62.33 L5.11 60.78 L3.90 59.17 L2.75 57.48 L1.75 55.71 L0.97 53.86 L0.47 51.95 L0.30 50.00 L0.47 48.05 L0.97 46.14 L1.75 44.29 L2.75 42.52 L3.90 40.83 L5.11 39.22 L6.29 37.67 L7.38 36.15 L8.31 34.62 L9.07 33.05 L9.65 31.40 L10.07 29.65 L10.38 27.81 L10.64 25.88 L10.92 23.89 L11.30 21.88 L11.84 19.92 L12.60 18.06 L13.60 16.35 L14.86 14.86 L16.35 13.60 L18.06 12.60 L19.92 11.84 L21.88 11.30 L23.89 10.92 L25.88 10.64 L27.81 10.38 L29.65 10.07 L31.40 9.65 L33.05 9.07 L34.62 8.31 L36.15 7.38 L37.67 6.29 L39.22 5.11 L40.83 3.90 L42.52 2.75 L44.29 1.75 L46.14 0.97 L48.05 0.47 L50.00 0.30 L51.95 0.47 L53.86 0.97 L55.71 1.75 L57.48 2.75 L59.17 3.90 L60.78 5.11 L62.33 6.29 L63.85 7.38 L65.38 8.31 L66.95 9.07 L68.60 9.65 L70.35 10.07 L72.19 10.38 L74.12 10.64 L76.11 10.92 L78.12 11.30 L80.08 11.84 L81.94 12.60 L83.65 13.60 L85.14 14.86 L86.40 16.35 L87.40 18.06 L88.16 19.92 L88.70 21.88 L89.08 23.89 L89.36 25.88 L89.62 27.81 L89.93 29.65 L90.35 31.40 L90.93 33.05 L91.69 34.62 L92.62 36.15 L93.71 37.67 L94.89 39.22 L96.10 40.83 L97.25 42.52 L98.25 44.29 L99.03 46.14 L99.53 48.05Z"/></svg>') center / contain no-repeat;
+  animation: splash-halo-pulse 2.2s cubic-bezier(.22, .8, .2, 1) both;
+}
+.splash-ripple {
+  position: absolute;
+  width: min(36vw, 180px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--sp-ink);
+  opacity: 0;
+  pointer-events: none;
+  animation: splash-ripple 1.25s 0.44s cubic-bezier(.16, .84, .32, 1) both;
 }
 .splash-signal {
   position: absolute;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  width: min(112vw, 880px);
-  height: min(34vw, 215px);
-  mask-image: linear-gradient(90deg, transparent, black 20% 39%, transparent 44% 56%, black 61% 80%, transparent);
+  width: min(108vw, 940px);
+  height: min(36vw, 220px);
+  -webkit-mask-image: linear-gradient(90deg, transparent, black 12% 36%, transparent 45% 55%, black 64% 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, black 12% 36%, transparent 45% 55%, black 64% 88%, transparent);
+  pointer-events: none;
 }
 .splash-signal > span {
-  width: .68%;
+  width: .62%;
+  min-width: 1.5px;
   border-radius: 999px;
-  background: #d3e2ff;
-  animation: signal-travel 1.17s both;
+  background: linear-gradient(180deg, var(--sp-mid), var(--sp-ink) 50%, var(--sp-mid));
+  animation: signal-travel 1.45s cubic-bezier(.22, .8, .2, 1) both;
+}
+.splash-center {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: clamp(18px, 3vw, 26px);
 }
 .splash-brand {
   position: relative;
   display: flex;
   align-items: center;
-  gap: .22em;
-  font: 335 clamp(28px, 9.5vw, 59px)/1.2 var(--display-font);
-  letter-spacing: -.06em;
-  color: white;
+  gap: .28em;
+  font: 900 clamp(32px, 9.6vw, 64px)/1.05 'Sonara Pulse', var(--display-font), sans-serif;
+  letter-spacing: -.03em;
+  color: var(--sp-ink);
+}
+.splash-mark-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.24em;
+  aspect-ratio: 1;
+}
+.splash-mark-glow {
+  position: absolute;
+  inset: -42%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.24) 0%, transparent 66%);
+  opacity: 0;
+  pointer-events: none;
+}
+:root[data-theme='light'] .splash-mark-glow {
+  background: radial-gradient(circle, rgba(9, 9, 11, 0.14) 0%, transparent 66%);
 }
 .splash-mark {
-  width: 1.52em;
+  position: relative;
+  width: 100%;
   aspect-ratio: 1;
-  background: linear-gradient(125deg, #8692ab, white 32%, #bbc9e2 45%, white 55%, #93a2be 73%, white);
-  background-size: 250% 100%;
+  background: linear-gradient(120deg, var(--sp-dim) 0%, var(--sp-ink) 28%, var(--sp-mid) 46%, var(--sp-ink) 64%, var(--sp-dim) 100%);
+  background-size: 260% 100%;
+  -webkit-mask: url('/mark.svg') center / contain no-repeat;
   mask: url('/mark.svg') center / contain no-repeat;
 }
+.splash-brand[data-motion='true'] .splash-mark-wrap {
+  animation: mark-arrival 1.72s cubic-bezier(.22, .85, .22, 1) both;
+}
 .splash-brand[data-motion='true'] .splash-mark {
-  animation: mark-arrival 1.75s cubic-bezier(.22,.8,.2,1) both;
+  animation: mark-sheen 1.9s cubic-bezier(.22, .8, .2, 1) both;
+}
+.splash-brand[data-motion='true'] .splash-mark-glow {
+  animation: mark-glow 1.5s 0.25s ease-out both;
 }
 .splash-brand[data-motion='true'] .splash-name {
-  animation: name-reveal .68s .78s cubic-bezier(.22,.8,.2,1) both;
+  animation: name-reveal 0.72s 0.84s cubic-bezier(.22, .85, .22, 1) both;
+}
+.splash-track {
+  width: clamp(92px, 24vw, 152px);
+  height: 1.5px;
+  border-radius: 999px;
+  background: var(--sp-line-soft);
+  overflow: hidden;
+  opacity: 0.9;
+}
+.splash-track i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--sp-ink);
+  transform-origin: left center;
+}
+.splash-track[data-motion='true'] i {
+  animation: splash-progress 2.05s 0.16s cubic-bezier(.4, 0, .2, 1) both;
+}
+@keyframes splash-orbit-spin {
+  0% { opacity: 0; transform: scale(0.76) rotate(-40deg); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0.65; transform: scale(1) rotate(24deg); }
+}
+@keyframes splash-orbit-counter {
+  0% { opacity: 0; transform: scale(1.18) rotate(30deg); }
+  35% { opacity: 0.7; }
+  100% { opacity: 0.42; transform: scale(1) rotate(-18deg); }
+}
+@keyframes splash-halo-pulse {
+  0% { opacity: 0; transform: scale(0.62) rotate(-10deg); }
+  35% { opacity: 0.26; transform: scale(1.06) rotate(0deg); }
+  100% { opacity: 0.14; transform: scale(1) rotate(3deg); }
+}
+@keyframes splash-ripple {
+  0% { opacity: 0.52; transform: scale(0.32); }
+  100% { opacity: 0; transform: scale(3.2); }
 }
 @keyframes signal-travel {
-  0%, 100% { opacity: 0; transform: scaleY(.02); }
-  33% { opacity: .73; transform: scaleY(1); }
-  65% { opacity: .26; transform: scaleY(.32); }
+  0%, 100% { opacity: 0; transform: scaleY(0.05); }
+  28% { opacity: 0.85; transform: scaleY(1); }
+  62% { opacity: 0.28; transform: scaleY(0.36); }
 }
 @keyframes mark-arrival {
-  0% { opacity: 0; transform: translateX(1.94em) scale(.28) rotate(-36deg); }
-  29%, 40% { opacity: 1; transform: translateX(1.94em) scale(1.44); background-position: 0 0; }
-  80%, 100% { transform: none; background-position: 100% 0; }
+  0% { opacity: 0; transform: translateX(1.75em) scale(0.35) rotate(-52deg); }
+  28%, 42% { opacity: 1; transform: translateX(1.75em) scale(1.36) rotate(0deg); }
+  82%, 100% { opacity: 1; transform: none; }
+}
+@keyframes mark-sheen {
+  0% { background-position: 0% 0%; }
+  100% { background-position: 100% 0%; }
+}
+@keyframes mark-glow {
+  0% { opacity: 0; transform: scale(0.6); }
+  32% { opacity: 1; transform: scale(1.15); }
+  100% { opacity: 0.25; transform: scale(1); }
 }
 @keyframes name-reveal {
-  from { clip-path: inset(0 100% 0 0); transform: translateX(.5em); }
-  to { clip-path: inset(0 -5% 0 0); transform: none; }
+  0% { opacity: 0; clip-path: inset(0 100% 0 0); transform: translateX(0.32em); filter: blur(6px); }
+  100% { opacity: 1; clip-path: inset(0 -4% 0 0); transform: none; filter: blur(0); }
+}
+@keyframes splash-progress {
+  0% { transform: scaleX(0); opacity: 0.35; }
+  85% { transform: scaleX(0.92); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 1; }
 }
 
 /* Skeleton */

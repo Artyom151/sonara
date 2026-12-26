@@ -126,6 +126,10 @@ app.get(
   }),
 );
 app.get(
+  '/api/artists',
+  handle((c) => api.artistDirectory(c.req.query('q') ?? '', Math.max(0, Number.parseInt(c.req.query('offset') ?? '0', 10) || 0), opts(c))),
+);
+app.get(
   '/api/artist',
   handle((c) => api.artist({ source: c.req.query('source') as Source, name: c.req.query('name') ?? '', id: c.req.query('id') || undefined })),
 );

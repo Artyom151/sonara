@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
-        <item name="colorPrimary">#8B5CF6</item>
+        <item name="colorPrimary">#FFFFFF</item>
         <item name="colorPrimaryDark">#000000</item>
-        <item name="colorAccent">#C4B5FD</item>
+        <item name="colorAccent">#D4D4D8</item>
         <item name="android:windowBackground">@android:color/black</item>
     </style>
 

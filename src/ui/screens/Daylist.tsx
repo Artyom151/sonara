@@ -92,7 +92,9 @@ export function DaylistScreen() {
             <h2>{t('daylistRecommended')}</h2>
             <span>{tracks.length}</span>
           </div>
-          <TrackList tracks={tracks} context={context} numbered />
+          <div className="picks-grid">
+            <TrackList tracks={tracks} context={context} numbered />
+          </div>
         </section>
       )}
     </div>

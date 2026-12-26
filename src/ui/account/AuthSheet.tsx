@@ -8,6 +8,8 @@ import { Logo } from '../components/Brand';
 import { Avatar, AVATAR_PRESETS } from '../components/Avatar';
 import { Field, Segmented, Sheet } from '../components/controls';
 import { toast } from '../components/Toast';
+import { haptic } from '../haptics';
+import { useUi } from '../../store/ui';
 import { useT, type StrKey } from '../i18n';
 import { IconCamera, IconCheck, IconClose, IconPerson } from '../icons';
 
@@ -68,6 +70,7 @@ export function AuthSheet({ initialTab = 'signIn', onClose }: { initialTab?: 'si
 
   const fail = (e: unknown) => {
     const code = (e as Error).message;
+    haptic('error');
     setError(ERRORS[code] ? t(ERRORS[code]) : code === 'network' || code.includes('fetch') ? t('errNetwork') : code);
     shake.start({ x: [0, -10, 9, -6, 4, 0], transition: { duration: 0.42 } });
   };
@@ -79,6 +82,7 @@ export function AuthSheet({ initialTab = 'signIn', onClose }: { initialTab?: 'si
     try {
       if (tab === 'signIn') {
         await signIn(email, password, mode);
+        haptic('success');
         toast(t('welcomeBack'));
         onClose();
       } else {
@@ -87,8 +91,12 @@ export function AuthSheet({ initialTab = 'signIn', onClose }: { initialTab?: 'si
         const r = await signUp({ email, password, username, displayName, avatar: mode === 'mock' && photo ? photo : avatar }, mode);
         if (photo && mode === 'supabase') setPendingAvatar(photo);
         if (r === 'signedIn') {
+          haptic('success');
           toast(t('welcome'));
           onClose();
+          useUi.getState().push({ name: 'preferences' });
+        } else {
+          try { localStorage.setItem('sonara.onboarding.pending', '1'); } catch { /* ignore */ }
         }
       }
     } catch (e) {
@@ -224,7 +232,12 @@ export function AuthSheet({ initialTab = 'signIn', onClose }: { initialTab?: 'si
                 className="btn tonal auth-demo"
                 onClick={() =>
                   demo()
-                    .then(() => (toast(t('welcome')), onClose()))
+                    .then(() => {
+                      haptic('success');
+                      toast(t('welcome'));
+                      onClose();
+                      useUi.getState().push({ name: 'preferences' });
+                    })
                     .catch(fail)
                 }
               >

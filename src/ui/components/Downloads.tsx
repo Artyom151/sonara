@@ -112,7 +112,7 @@ export function DownloadsScreen() {
           </div>
         </div>
       </div>
-      {tracks.length ? <TrackList tracks={tracks} context={{ title: t('downloads'), id: 'downloads' }} meta="duration" /> : <div className="empty">{t('downloadsEmpty')}</div>}
+      {tracks.length ? <div className="picks-grid"><TrackList tracks={tracks} context={{ title: t('downloads'), id: 'downloads' }} meta="duration" /></div> : <div className="empty">{t('downloadsEmpty')}</div>}
     </div>
   );
 }

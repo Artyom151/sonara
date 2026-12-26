@@ -1,4 +1,4 @@
-import { dedupeKey } from '../../player/taste';
+import { dedupeKey, titleKey } from '../../player/taste';
 import { isBlocked } from '../../player/waveMood';
 import { HomeOverview } from './Mobile';
 import { api } from '../../core';
@@ -74,12 +74,24 @@ export function useHome() {
   return useAsync<HomeData>(`home:${sources.soundcloud}:${sources.youtube}:${sources.deezer ?? true}:${!!key}`, () => api.home());
 }
 
-const unique = (tracks: Track[]) => tracks.filter((x, i) => tracks.findIndex((y) => y.key === x.key || dedupeKey(y) === dedupeKey(x)) === i);
+const unique = (tracks: Track[]) => {
+  const seenKeys = new Set<string>();
+  const seenTitles = new Set<string>();
+  return tracks.filter((x) => {
+    const dk = dedupeKey(x);
+    const tk = titleKey(x);
+    if (seenKeys.has(x.key) || seenKeys.has(dk) || (tk && seenTitles.has(tk))) return false;
+    seenKeys.add(x.key);
+    seenKeys.add(dk);
+    if (tk) seenTitles.add(tk);
+    return true;
+  });
+};
 
 export function Home() {
   const t = useT();
   const push = useUi((s) => s.push);
-  const { data, loading, error, reload } = useHome();
+  const { data, error, reload } = useHome();
   const personal = usePersonalPicks();
   const dislikes = useLibrary((s) => s.dislikes);
   const sources = useSettings((s) => s.sources);
@@ -87,19 +99,32 @@ export function Home() {
   const visible = (tracks: Track[]) => unique(tracks).filter((track) => !isBlocked(track,blocked) && !dislikes.includes(track.key) && sources[track.source] !== false);
   const recent = useLibrary(s=>s.recent);
   const used = new Set(recent.slice(0, 30).map(dedupeKey));
+  const usedTitles = new Set(recent.slice(0, 30).map(titleKey).filter(Boolean));
   function reserve(tracks: Track[], count: number) {
-    const rows = visible(tracks).filter(t=>!used.has(dedupeKey(t))).slice(0,count);
-    rows.forEach(t=>used.add(dedupeKey(t)));
+    const rows = visible(tracks)
+      .filter((tr) => !used.has(dedupeKey(tr)) && !(titleKey(tr) && usedTitles.has(titleKey(tr))))
+      .slice(0, count);
+    rows.forEach((tr) => {
+      used.add(dedupeKey(tr));
+      const tk = titleKey(tr);
+      if (tk) usedTitles.add(tk);
+    });
     return rows;
   }
-  const picks = reserve(personal.tracks,16);
-  const chart = picks.length || personal.loading ? [] : reserve([...(data?.picks ?? []), ...(data?.deezer ?? []), ...(data?.youtube ?? [])], 8);
-  const youtube = reserve(data?.youtube??[],8);
-  const deezer = reserve(data?.deezer??[],10);
+  const picks = reserve(personal.tracks, 16);
 
   return (
     <div className="screen sonara-page home-page">
-      <HomeOverview picks={picks} chart={chart} loading={loading || personal.loading} error={!!error} reload={reload} />
+      <HomeOverview
+        picks={picks}
+        hasTaste={personal.hasTaste}
+        loading={personal.loading}
+        error={!!error}
+        reload={() => {
+          reload();
+          personal.reload();
+        }}
+      />
       {data && (
         <>
           {data.trending.length > 0 && (
@@ -108,16 +133,6 @@ export function Home() {
               <div className="hscroll">
                 {data.trending.map((g) => (
                   <TrendTile key={g.urn} g={g} />
-                ))}
-              </div>
-            </section>
-          )}
-          {data.mixes.length > 0 && (
-            <section className="section">
-              <SectionHead title={t('mixesForYou')} onAll={() => push({ name: 'all', kind: 'mixes' })} />
-              <div className="hscroll">
-                {data.mixes.map((p) => (
-                  <MixCard key={p.key} p={p} />
                 ))}
               </div>
             </section>
@@ -141,22 +156,6 @@ export function Home() {
                     </div>
                   </button>
                 ))}
-              </div>
-            </section>
-          )}
-          {youtube.length > 0 && (
-            <section className="section">
-              <SectionHead title={t('trendingYoutube')} onAll={() => push({ name: 'all', kind: 'youtube' })} />
-              <div className="picks-grid">
-                <TrackList tracks={youtube} context={{ title: t('trendingYoutube'), id: 'youtube' }} meta="plays" />
-              </div>
-            </section>
-          )}
-          {!!deezer.length && (
-            <section className="section">
-              <SectionHead title={t('deezerChart')} />
-              <div className="picks-grid">
-                <TrackList tracks={deezer} context={{ title: t('deezerChart'), id: 'deezer' }} />
               </div>
             </section>
           )}

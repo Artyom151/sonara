@@ -236,6 +236,17 @@ export function strongTasteMatch(c: Candidate, ctx: RankCtx): boolean {
   return (c.votes >= 2 && c.related >= .75) || (genreOverlap && similarity >= 0.2) || (c.votes >= 2 && similarity >= 0.2) || similarity >= 0.34;
 }
 
+/** Normalize a track title for strict anti-repeat matching (ignores version tags, feat., punctuation). */
+export function titleKey(track: Track) {
+  return track.title
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/\([^)]*\)|\[[^\]]*]|\{[^}]*}/g, ' ')
+    .replace(/\b(?:feat|ft|featuring|prod|official|audio|video|lyrics?|visuali[sz]er|hd|hq|remaster(?:ed)?|edit|version|clip|topic)\b\.?/gi, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+}
+
 /** Collapse "Title" / "Title (Official Video)" / "Title - Remastered" of one artist into one entry. */
 export function dedupeKey(track: Track) {
   const clean = (text: string) => text.normalize('NFKC').toLowerCase()
@@ -247,14 +258,21 @@ export function dedupeKey(track: Track) {
 }
 
 /**
- * Pick `count` tracks: best score first, at most `perArtist` per artist, no near-duplicates, and
- * the recent-artist penalty keeps updating as the list fills.
+ * Pick `count` tracks: best score first, at most `perArtist` per artist, no near-duplicates
+ * (by recording key and optionally normalized title), and updating recent-artist penalty.
  */
-export function pick(cands: Candidate[], ctx: RankCtx, count: number, perArtist = 2): { track: Track; score: number; cand: Candidate }[] {
+export function pick(
+  cands: Candidate[],
+  ctx: RankCtx,
+  count: number,
+  perArtist = 2,
+  opts?: { uniqueTitles?: boolean; blockedTitles?: Set<string> },
+): { track: Track; score: number; cand: Candidate }[] {
   const pool = cands.filter((c) => usable(c, ctx));
   const recent = ctx.recentArtists.slice();
   const out: { track: Track; score: number; cand: Candidate }[] = [];
   const seen = new Set<string>();
+  const seenTitles = new Set<string>(opts?.blockedTitles ?? []);
   const perCount = new Map<string, number>();
   while (out.length < count && pool.length) {
     let bi = -1;
@@ -268,8 +286,11 @@ export function pick(cands: Candidate[], ctx: RankCtx, count: number, perArtist 
     const [c] = pool.splice(bi, 1);
     const a = c.track.artist.toLowerCase().trim();
     const dk = dedupeKey(c.track);
+    const tk = titleKey(c.track);
     if (seen.has(dk) || (perCount.get(a) ?? 0) >= perArtist) continue;
+    if (opts?.uniqueTitles && tk && seenTitles.has(tk)) continue;
     seen.add(dk);
+    if (opts?.uniqueTitles && tk) seenTitles.add(tk);
     perCount.set(a, (perCount.get(a) ?? 0) + 1);
     out.push({ track: c.track, score: bs, cand: c });
     recent.push(a);
@@ -291,4 +312,42 @@ export function mergeCandidates(lists: Candidate[][]): Candidate[] {
       }
     }
   return [...map.values()];
+}
+
+/** Pure selector: strictly taste-matched, prefers tracks/titles unseen on earlier days, zero duplicate titles. */
+export function selectDailyPicks(
+  candidates: Candidate[],
+  ctx: RankCtx,
+  blockedKeys: Set<string>,
+  blockedTitles: Set<string>,
+  prevKeys: Set<string>,
+  prevTitles: Set<string>,
+  count = 16,
+): Track[] {
+  const tastePool = candidates.filter(
+    (c) =>
+      !blockedKeys.has(c.track.key) &&
+      !blockedKeys.has(dedupeKey(c.track)) &&
+      !blockedTitles.has(titleKey(c.track)) &&
+      strongTasteMatch(c, ctx),
+  );
+
+  // First pass: strictly unseen recording keys AND normalized titles from previous days.
+  const freshPool = tastePool.filter(
+    (c) => !prevKeys.has(dedupeKey(c.track)) && !prevTitles.has(titleKey(c.track)),
+  );
+  const chosen = pick(freshPool, ctx, count, 2, { uniqueTitles: true, blockedTitles }).map((c) => c.track);
+
+  // If the taste graph has fewer unseen tracks than requested, backfill ONLY with strong-taste matches
+  // while still guaranteeing zero duplicate recording keys or normalized titles within the day's list.
+  if (chosen.length < count) {
+    const usedKeys = new Set(chosen.map(dedupeKey));
+    const usedTitles = new Set([...blockedTitles, ...chosen.map(titleKey).filter(Boolean)]);
+    const remaining = tastePool.filter((c) => !usedKeys.has(dedupeKey(c.track)));
+    const extra = pick(remaining, ctx, count - chosen.length, 2, { uniqueTitles: true, blockedTitles: usedTitles }).map(
+      (c) => c.track,
+    );
+    chosen.push(...extra);
+  }
+  return chosen;
 }

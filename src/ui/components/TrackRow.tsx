@@ -72,6 +72,7 @@ export function TrackRow({
   };
 
   const activate = () => {
+    haptic(isCurrent ? 'tap' : 'playback');
     if (isCurrent) usePlayer.getState().setExpanded(true);
     else usePlayer.getState().playQueue(list, index, context);
   };
@@ -80,6 +81,7 @@ export function TrackRow({
     <div
       role="button"
       tabIndex={0}
+      data-haptic="custom"
       className={`track-row ${isCurrent ? 'playing' : ''} ${disliked ? 'disliked' : ''}`}
       onPointerDown={(event) => {
         if (!event.isPrimary || event.button !== 0) return;

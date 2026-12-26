@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { mockProvider } from './mock';
 import { remoteProvider, supabase } from './remote';
 import { squareImage } from './image';
+import { useUi } from '../store/ui';
 import { normalizeUsername, USERNAME_RE, type AccountProvider, type Profile, type ProfilePatch, type SignUpInput } from './types';
 
 /**
@@ -68,7 +69,15 @@ export const useAccount = create<AccountState>((set, get) => ({
       if (event === 'SIGNED_OUT') set({ profile: null, status: 'signedOut' });
       if ((event === 'SIGNED_IN' || event === 'USER_UPDATED') && session?.user && !get().profile) {
         const profile = await remote!.restore();
-        if (profile) set({ profile, status: 'signedIn', pendingEmail: null });
+        if (profile) {
+          set({ profile, status: 'signedIn', pendingEmail: null });
+          try {
+            if (localStorage.getItem('sonara.onboarding.pending') === '1' && !localStorage.getItem('sonara.onboarding.done')) {
+              localStorage.removeItem('sonara.onboarding.pending');
+              useUi.getState().push({ name: 'preferences' });
+            }
+          } catch { /* ignore */ }
+        }
       }
     });
   },

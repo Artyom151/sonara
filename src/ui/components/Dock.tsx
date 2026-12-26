@@ -3,6 +3,7 @@ import { useLibrary } from '../../store/library';
 import { usePlayer } from '../../store/player';
 import { useT } from '../i18n';
 import { IconHeart, IconPause, IconPlay } from '../icons';
+import { useDesktop } from '../useMedia';
 import { navigation, NavigationItem } from './Navigation';
 import { Art } from './controls';
 
@@ -46,10 +47,11 @@ export function MiniPlayer({ textured = false }: { textured?: boolean }) {
 
 export function BottomNavigation() {
   const track = usePlayer((s) => s.queue[s.index]);
+  const desktop = useDesktop();
   return (
     <nav className="bottom-navigation">
       <PanelArtwork src={track?.artwork} trackKey={track?.key} />
-      {navigation.map((item) => <NavigationItem mobile key={item.id} {...item} />)}
+      {navigation.map((item) => <NavigationItem mobile={!desktop} showLabel={desktop} key={item.id} {...item} />)}
     </nav>
   );
 }

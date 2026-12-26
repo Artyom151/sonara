@@ -10,7 +10,8 @@ import { useLibraryLabel } from '../components/Navigation';
 import { PlaylistCover } from '../components/MixCover';
 import { useLang, useT } from '../i18n';
 import { IconQueue, IconChevronRight, IconDownload, IconHeart, IconLink, IconPlus, IconSearch } from '../icons';
-import { goToArtist } from '../artists';
+import { ArtistDirectory } from '../components/ArtistDirectory';
+import { usePreferences } from '../../player/preferences';
 
 export function LibraryRow({ art, title, sub, onClick, action }: { art: ReactNode; title: string; sub?: string; onClick: () => void; action?: ReactNode }) {
   return (
@@ -47,7 +48,15 @@ export function Likes() {
   const labels = [['playlists', t('playlists')], ['albums', ru ? 'Альбомы' : 'Albums'], ['artists', ru ? 'Артисты' : 'Artists']] as const;
   const local = tab === 'playlists' ? ordered(playlists, (p) => p.title) : [];
   const remote = ordered(saved.filter((p) => p.source !== 'local' && p.id.startsWith('album:') === (tab === 'albums')), (p) => p.title);
-  const artists = tab === 'artists' ? ordered([...new Map(likes.map((track) => [track.artist, track])).values()], (track) => track.artist) : [];
+  const seeds = usePreferences((s) => s.seeds);
+  const artistMap = new Map<string, typeof likes[number]>();
+  for (const track of [...seeds, ...likes]) {
+    const key = track.artist.trim().toLowerCase();
+    if (!key) continue;
+    const prev = artistMap.get(key);
+    if (!prev || (!prev.artistPicture && track.artistPicture)) artistMap.set(key, track);
+  }
+  const artists = tab === 'artists' ? ordered([...artistMap.values()], (track) => track.artist) : [];
   return (
     <div className="screen sonara-page library-page"><PulseHeader/>
       <header className="page-toolbar">
@@ -67,16 +76,16 @@ export function Likes() {
       </div>}
       <section className="library-rows">
         {tab === 'playlists' && <>
-          {match(t('likedSongs')) && <LibraryRow art={<IconHeart size={23} filled />} title={t('likedSongs')} sub={`${likes.length} ${t('tracks')}`} onClick={() => push({ name: 'liked' })} />}
-          {match(t('downloads')) && <LibraryRow art={<IconDownload size={22} />} title={t('downloads')} sub={`${downloads} ${t('tracks')}`} onClick={() => push({ name: 'downloads' })} />}
-          <LibraryRow art={<IconQueue size={22}/>} title={t('recentlyPlayed')} onClick={()=>push({name:'recent'})}/>
+          {match(t('likedSongs')) && <LibraryRow art={<span className="library-glyph"><IconHeart size={23} filled /></span>} title={t('likedSongs')} sub={`${likes.length} ${t('tracks')}`} onClick={() => push({ name: 'liked' })} />}
+          {match(t('downloads')) && <LibraryRow art={<span className="library-glyph"><IconDownload size={22} /></span>} title={t('downloads')} sub={`${downloads} ${t('tracks')}`} onClick={() => push({ name: 'downloads' })} />}
+          {match(t('recentlyPlayed')) && <LibraryRow art={<span className="library-glyph"><IconQueue size={22}/></span>} title={t('recentlyPlayed')} onClick={()=>push({name:'recent'})}/>}
           {local.map((p) => <LibraryRow key={p.id} art={<PlaylistCover p={p} />} title={p.title} sub={`${p.tracks.length} ${t('tracks')}`} onClick={() => push({ name: 'local', id: p.id })} />)}
         </>}
         {tab !== 'artists' && remote.map((p) => <LibraryRow key={p.key} art={<Art src={p.artwork} seed={p.key} />} title={p.title} sub={p.subtitle || `${p.trackCount} ${t('tracks')}`} onClick={() => { if (p.source !== 'local') push({ name: 'playlist', source: p.source, id: p.id, title: p.title, artwork: p.artwork, preview: p }); }} />)}
-        {artists.map((track) => <LibraryRow key={track.artist} art={<Art src={track.artwork} seed={track.key} />} title={track.artist} onClick={() => goToArtist(track)} />)}
-        {tab !== 'playlists' && !remote.length && !artists.length && <p className="page-state">{query ? t('noResults') : tab === 'albums' ? (ru ? 'Нет сохранённых альбомов' : 'No saved albums') : (ru ? 'Добавьте треки в избранное, чтобы увидеть исполнителей' : 'Like tracks to see their artists here')}</p>}
+        {tab==='artists'&&<ArtistDirectory key={query} query={query.trim()} local={artists.map(t=>({name:t.artist,id:t.artistId,source:t.source,picture:t.artistPicture||t.artwork}))}/>}
+        {tab === 'albums' && !remote.length && <p className="page-state">{query ? t('noResults') : (ru ? 'Нет сохранённых альбомов' : 'No saved albums')}</p>}
       </section>
-      {tab==='playlists' && !query && repeated.length>0 && <section><h2>{ru?'На повторе':'On repeat'}</h2><TrackList tracks={repeated} context={{title:ru?'На повторе':'On repeat'}}/></section>}
+      {tab==='playlists' && !query && repeated.length>0 && <section><h2>{ru?'На повторе':'On repeat'}</h2><div className="picks-grid"><TrackList tracks={repeated} context={{title:ru?'На повторе':'On repeat'}}/></div></section>}
     </div>
   );
 }

@@ -264,6 +264,33 @@ export function createCoreApi(
 
     likers: async (t) => (t.source === 'soundcloud' ? settle(sc.likers(t.id), []) : []),
 
+    artistDirectory: async (query, offset, opts = {}) => {
+      const q = query.trim();
+      const useDz = opts.sources?.deezer ?? true;
+      const useSc = opts.sources?.soundcloud ?? true;
+      const [dzRes, scRes] = await Promise.all([
+        useDz ? settle(withCatalogDeadline(dz.directory(q, offset)), { artists: [], more: false }) : { artists: [], more: false },
+        q && useSc ? settle(withCatalogDeadline(sc.searchUsers(q, offset, 12)), { artists: [], more: false }) : { artists: [], more: false },
+      ]);
+      let merged: (ArtistRef & { picture?: string })[] = interleave(dzRes.artists, scRes.artists);
+      let more = dzRes.more || scRes.more;
+      // When browsing without a query and Deezer chart is disabled/unavailable, surface SoundCloud creators.
+      if (!q && !merged.length && useSc && offset === 0) {
+        const tracks = await settle(withCatalogDeadline(sc.tagTracks('all-music', 30)), []);
+        merged = tracks
+          .filter((t) => t.artist)
+          .map((t) => ({ id: t.artistId, name: t.artist, picture: t.artistPicture || t.artwork, source: 'soundcloud' as const }));
+        more = false;
+      }
+      const unique = new Map<string, ArtistRef & { picture?: string }>();
+      for (const a of merged) {
+        const k = a.name.trim().toLowerCase();
+        if (!k) continue;
+        const prev = unique.get(k);
+        if (!prev || (!prev.picture && a.picture)) unique.set(k, a);
+      }
+      return { artists: [...unique.values()], more };
+    },
     async artist(ref: ArtistRef): Promise<ArtistPage> {
       // Native pages when the id is known; otherwise Deezer has the best "popular tracks" data.
       if (ref.source === 'deezer' && ref.id) return dz.artist(ref.id);

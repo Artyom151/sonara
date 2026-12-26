@@ -1,4 +1,3 @@
-import { NavigationItem, navigation, Wordmark } from '../components/Navigation';
 import downloadIcon from '../../../assets/download.png?no-inline';
 import lyricsIcon from '../../../assets/lyrics.png?no-inline';
 import commentsIcon from '../../../assets/message-text-2(2).png?no-inline';
@@ -23,6 +22,7 @@ import { Art, Marquee, Segmented, Slider } from '../components/controls';
 import { SpeedControl } from '../components/SpeedControl';
 import { SourceMark } from '../components/TrackRow';
 import { fmtTime, useT, useLang } from '../i18n';
+import { haptic, hapticThrottle } from '../haptics';
 import {
   IconBackward,
   IconBan,
@@ -125,7 +125,16 @@ export function LikeButton({ track, className }: { track: Track; className: stri
   const t = useT();
   const liked = useLibrary((s) => s.likes.some((x) => x.key === track.key));
   return (
-    <button className={`${className} ${liked ? 'liked' : ''}`} aria-label={t('like')} aria-pressed={liked} onClick={() => useLibrary.getState().toggleLike(track)}>
+    <button
+      className={`${className} ${liked ? 'liked' : ''}`}
+      data-haptic="custom"
+      aria-label={t('like')}
+      aria-pressed={liked}
+      onClick={() => {
+        haptic(liked ? 'unlike' : 'like');
+        useLibrary.getState().toggleLike(track);
+      }}
+    >
       <IconHeart size={19} filled={liked} />
     </button>
   );
@@ -140,8 +149,10 @@ function TrackActions({ track, className }: { track: Track; className: string })
     <>
       <button
         className={`${className} ${disliked ? 'on' : ''}`}
+        data-haptic="custom"
         aria-label={t('dislike')}
         onClick={() => {
+          haptic(disliked ? 'tap' : 'warning');
           useLibrary.getState().toggleDislike(track);
           if (!disliked) usePlayer.getState().next();
         }}
@@ -177,14 +188,20 @@ function VolumePill() {
   const volume = usePlayer((s) => s.volume);
   const box = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
+  const lastVol = useRef(volume);
   const set = (clientY: number) => {
     const r = box.current!.getBoundingClientRect();
-    setVolume(Math.min(1, Math.max(0, 1 - (clientY - r.top) / r.height)));
+    const next = Math.min(1, Math.max(0, 1 - (clientY - r.top) / r.height));
+    if ((next <= 0 && lastVol.current > 0) || (next >= 1 && lastVol.current < 1)) haptic('snap');
+    else if (Math.abs(next - lastVol.current) >= 0.04) hapticThrottle('selection', 45, 'vol-pill');
+    lastVol.current = next;
+    setVolume(next);
   };
   return (
     <div
       ref={box}
       className={`pl-vol ${active ? 'active' : ''}`}
+      data-haptic="custom"
       role="slider"
       tabIndex={0}
       aria-orientation="vertical"
@@ -238,6 +255,8 @@ function Stage({ track, lyrics, view, onSwipeDown }: StageProps) {
     if (now - lastTap.current > 320) return void (lastTap.current = now);
     lastTap.current = 0;
     likePulse.at = now;
+    const liked = useLibrary.getState().likes.some((x) => x.key === track.key);
+    haptic(liked ? 'unlike' : 'like');
     useLibrary.getState().toggleLike(track);
   };
 
@@ -289,8 +308,14 @@ function Stage({ track, lyrics, view, onSwipeDown }: StageProps) {
             if (!g) return;
             if (!g.axis) return likeOnDoubleTap();
             const dx = e.clientX - g.x;
-            if (view === 'cover' && dx < -80) usePlayer.getState().next();
-            if (view === 'cover' && dx > 80) usePlayer.getState().prev();
+            if (view === 'cover' && dx < -80) {
+              haptic('playback');
+              usePlayer.getState().next();
+            }
+            if (view === 'cover' && dx > 80) {
+              haptic('playback');
+              usePlayer.getState().prev();
+            }
             void animate(x, 0, { type: 'spring', stiffness: 400, damping: 34 });
           }}
           onPointerCancel={() => {
@@ -397,7 +422,10 @@ export function Player() {
     dragControls.start(e);
   };
   const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.y > 140 || info.velocity.y > 700) close();
+    if (info.offset.y > 140 || info.velocity.y > 700) {
+      haptic('snap');
+      close();
+    }
   };
 
   const showComments = () => open({ type: 'comments' });
@@ -445,12 +473,6 @@ export function Player() {
 
           {desktop ? (
             <div className="desktop-player-layout">
-              <aside className="pulse-sidebar" onClick={e=>{if((e.target as Element).closest('button'))close()}}>
-                <Wordmark/>
-                {navigation.map(item=><NavigationItem key={item.id} {...item}/>)}
-                <button onClick={()=>useUi.getState().push({name:'liked'})}>{t('likedSongs')}</button>
-                <button onClick={()=>useUi.getState().push({name:'downloads'})}>{t('downloads')}</button>
-              </aside>
               <section className="desktop-player-deck">
                 <Stage track={track} view="cover" lyrics={lyrics} />
                 <header className="desktop-player-track">
@@ -478,7 +500,7 @@ export function Player() {
 
               <section className="desktop-player-details">
                 <div className="desktop-player-panel">
-                  <Segmented value={desktopPanel} onChange={setDesktopPanel} options={[
+                  <Segmented value={desktopPanel} onChange={(v) => { haptic('selection'); setDesktopPanel(v); }} options={[
                     { value: 'queue', label: t('queue') },
                     { value: 'lyrics', label: t('lyrics') },
                     { value: 'comments', label: `${t('comments')}${comments.length ? ` · ${comments.length}` : ''}` },
@@ -507,9 +529,9 @@ export function Player() {
                   <button className="icon-button" aria-label={t('queue')} onClick={() => open({ type: 'queue' })}><IconQueue size={19} /></button>
                   <button className="icon-button" aria-label={t('equalizer')} onClick={() => open({ type: 'equalizer' })}><PlayerActionIcon src={equalizerIcon} /></button>
                   <DownloadTrack track={track} icon={downloadIcon} />
-                  <button className="icon-button" aria-label={t('lyrics')} aria-pressed={view === 'lyrics'} onClick={() => setView(view === 'lyrics' ? 'cover' : 'lyrics')}><PlayerActionIcon src={lyricsIcon} /></button>
+                  <button className="icon-button" aria-label={t('lyrics')} aria-pressed={view === 'lyrics'} onClick={() => { haptic('selection'); setView(view === 'lyrics' ? 'cover' : 'lyrics'); }}><PlayerActionIcon src={lyricsIcon} /></button>
                   {commentsButton}
-                  <button className="icon-button" aria-label={t('share')} onClick={() => shareTrack(track, t('copied'))}><PlayerActionIcon src={shareIcon} /></button>
+                  <button className="icon-button" aria-label={t('share')} onClick={() => { haptic('success'); shareTrack(track, t('copied')); }}><PlayerActionIcon src={shareIcon} /></button>
                 </div>
               </footer>
             </>

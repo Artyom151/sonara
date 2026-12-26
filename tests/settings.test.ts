@@ -19,7 +19,15 @@ test('sensible defaults: every source on, playback helpers on, interface neutral
   assert.equal(s.theme, 'system');
   assert.equal(s.lang, 'auto');
   assert.equal(s.crossfade, 0);
+  assert.equal(s.newYearMode, true, 'New Year mode starts enabled by default');
   assert.equal(s.volume ?? undefined, undefined, 'volume lives in the player store, not here');
+});
+
+test('newYearMode can be turned off in settings and restored', () => {
+  useSettings.getState().set({ newYearMode: false });
+  assert.equal(useSettings.getState().newYearMode, false);
+  useSettings.getState().set({ newYearMode: true });
+  assert.equal(useSettings.getState().newYearMode, true);
 });
 
 test('set() applies a partial patch without touching the rest', () => {

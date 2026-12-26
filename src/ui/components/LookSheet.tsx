@@ -7,6 +7,7 @@ import { clearBannerVideo, saveBannerVideo } from '../../store/bannerVideo';
 import { useLang, useT } from '../i18n';
 import { IconCamera, IconCheck, IconClose, IconPlay } from '../icons';
 import { Avatar } from './Avatar';
+import { DeveloperBadge, isDeveloper } from './DeveloperBadge';
 import { Banner, BannerEditor, useBannerVideo } from './BannerMedia';
 import { Sheet } from './controls';
 import { toast } from './Toast';
@@ -67,7 +68,10 @@ export function LookSheet({ onClose }: { onClose: () => void }) {
               <Avatar avatar={profile?.avatar} name={profile?.displayName || t('listener')} size={46} />
             </div>
             <div>
-              <strong>{profile?.displayName || t('listener')}</strong>
+              <strong className="dev-name">
+                <span>{profile?.displayName || t('listener')}</span>
+                {isDeveloper(profile) && <DeveloperBadge size={15} />}
+              </strong>
               {profile && <small>@{profile.username}</small>}
             </div>
           </div>

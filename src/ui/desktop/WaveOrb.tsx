@@ -112,7 +112,7 @@ void main() {
                + 0.6 * pow(max(0.0, sin(a0 * 17.0 - uTime * 0.9 + jitter * 1.3)), 14.0);
     float reach = uSize * (1.2 + 2.2 * (1.0 - like));
     float rayMask = rays * smoothstep(reach, uSize * 0.4, r0) * smoothstep(uSize * 0.25, uSize * 0.6, r0);
-    vec3 flare = mix(uC0, vec3(1.0, 0.55, 0.75), 0.45);
+    vec3 flare = mix(uC0, vec3(1.0), 0.55);
     col += flare * rayMask * like * 0.8;
     alpha += rayMask * like * 0.6;
   }
@@ -204,7 +204,7 @@ function WaveOrbCanvas({ colors, active, size = 0.42, className }: OrbProps) {
     let visible = true;
     let energy = 0;
     let likeValue = 0;
-    const cur = [hexToRgb('#ff9f0a'), hexToRgb('#ff375f'), hexToRgb('#bf5af2'), hexToRgb('#ffd60a')];
+    const cur = [hexToRgb('#f2f2f2'), hexToRgb('#a8a8a8'), hexToRgb('#5c5c5c'), hexToRgb('#d0d0d0')];
     const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
     io.observe(canvas);
     const start = performance.now() - Math.random() * 20000;

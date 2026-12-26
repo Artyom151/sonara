@@ -47,13 +47,18 @@
 }
 :root[data-theme='light'] :is(.wordmark, .top-brand) .sonara-logo[src$='mark.svg'],
 :root[data-theme='light'] .bottom-navigation .mobile-nav-icon,
+:root[data-theme='light'] .pulse-sidebar .mobile-nav-icon,
+:root[data-theme='light'] .dev-badge,
 :root[data-theme='light'] .fullplayer .player-action-icon { filter: invert(1); }
 :root[data-theme='light'] .sonara-shell :is(.nav-bar .title, .nav-item[aria-current], .wave-card-details small) { color: var(--text); }
 :root[data-theme='light'] .sonara-shell .bottom-navigation {
   background: #fff;
   box-shadow: inset 0 0 0 1px var(--light-line), var(--light-shadow);
 }
-:root[data-theme='light'] .sonara-shell .bottom-navigation .nav-item[aria-current] { background: #e8ebef; }
+:root[data-theme='light'] .sonara-shell .bottom-navigation .nav-item[aria-current] {
+  background: color-mix(in srgb, var(--pulse-ink) 7%, transparent);
+  border-radius: 18px;
+}
 :root[data-theme='light'] .sonara-shell .bottom-navigation > .dock-artwork { display: none; }
 :root[data-theme='light'] .sonara-shell .mini-player { background: #e9ebef; }
 :root[data-theme='light'] .sonara-shell .mini-player .dock-artwork { opacity: .20; }
@@ -102,18 +107,20 @@
 }
 :root[data-theme='light'] .sonara-shell .fullplayer {
   color-scheme: light;
-  background: var(--graphite-bg);
+  background: var(--pulse-bg);
   --fg-rgb: 24 28 36;
   --text: #161a21;
   --text-2: var(--light-subtext);
   --text-3: var(--light-muted);
-  --sep: var(--light-line);
+  --sep: var(--pulse-edge);
   --p-accent: #242a35 !important;
   --p-deep: #e4e8ee !important;
 }
 :root[data-theme='light'] .fullplayer :is(.pl-btn, .pl-top, .pl-track, .now-playing, .times, .player-tools button) { color: var(--text); }
 :root[data-theme='light'] .fullplayer .player-tools button:active { color: var(--light-ink); }
-:root[data-theme='light'] .fullplayer .pl-overlay .pl-lyrics { color: #fff; }
+:root[data-theme='light'] .fullplayer .pl-overlay .pl-lyrics,
+:root[data-theme='light'] .fullplayer .pl-stage.view-lyrics .pl-lyrics { color: #fff; }
+:root[data-theme='light'] .fullplayer .pl-stage.view-lyrics .pl-lyrics { --text: #fff; --text-2: #e2e2e8; --text-3: #b8b8c2; }
 
 /* These elements sit on their own dark artwork or brand surfaces. */
 :root[data-theme='light'] :is(.island, .splash, .wave, .wave-tuning, .lib-hero) {
@@ -154,6 +161,43 @@
 }
 :root[data-theme='light'] .fullplayer .pl-overlay .pl-lyrics { --text: #fff; --text-2: #e0e0e0; --text-3: #b6b6b6; }
 :root[data-theme='light'] .queue-sheet .queue-row.playing { background: var(--control-surface); }
+:root[data-theme='light'] .sonara-shell .desktop-player-panel {
+  color: #141518;
+  --fg-rgb: 24 28 36;
+  --text: #141518;
+  --text-2: var(--light-subtext);
+  --text-3: var(--light-muted);
+}
+:root[data-theme='light'] .sonara-shell .desktop-player-panel .pl-lyrics {
+  color: #141518;
+  --fg-rgb: 24 28 36;
+  --text: #141518;
+  --text-2: var(--light-subtext);
+  --text-3: var(--light-muted);
+}
+:root[data-theme='light'] .sonara-shell .desktop-player-panel .pl-lyrics p {
+  color: #141518;
+  --lw-on: #141518;
+  --lw-off: rgba(20, 21, 24, 0.34);
+}
+:root[data-theme='light'] .sonara-shell .desktop-player-panel .pl-lyrics p.past {
+  color: #141518;
+  opacity: 0.48;
+}
+:root[data-theme='light'] .sonara-shell .desktop-player-panel .pl-lyrics p.active {
+  color: #141518 !important;
+  opacity: 1;
+  text-shadow: none;
+}
+:root[data-theme='light'] .sonara-shell .desktop-player-panel .lyric-word.on {
+  text-shadow: none;
+}
+:root[data-theme='light'] .fullplayer .pl-volume .slider-rail {
+  background: rgba(20, 21, 24, 0.16);
+}
+:root[data-theme='light'] .fullplayer .pl-volume .slider-fill {
+  background: #141518;
+}
 
 :root[data-theme='light'] .stats-hero small { color: var(--light-subtext); }
 :root[data-theme='light'] .sonara-shell .wave-tuning {

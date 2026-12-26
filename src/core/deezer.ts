@@ -43,6 +43,7 @@ export class Deezer {
       source: 'deezer',
       title: t.title,
       artist: t.artist?.name ?? '',
+      artistPicture: t.artist?.picture_medium,
       artistId: t.artist?.id ? String(t.artist.id) : undefined,
       artwork: t.album?.cover_medium,
       artworkLarge: t.album?.cover_xl ?? t.album?.cover_big,
@@ -79,6 +80,17 @@ export class Deezer {
       ? await this.lib.searchAlbums(q)
       : await this.get(`/search/album?q=${encodeURIComponent(q)}&limit=12`);
     return data.slice(0, 12).map(this.mapAlbum);
+  }
+
+  async directory(query: string, offset: number) {
+    const path = query ? '/search/artist?q=' + encodeURIComponent(query) + '&' : '/chart/0/artists?';
+    const page = await this.get(path + 'limit=24&index=' + offset);
+    const artists = (page.data ?? []).map((a: { id: number; name: string; picture_medium?: string; picture_big?: string }) => {
+      const raw = a.picture_medium ?? a.picture_big;
+      const picture = raw && !/\/artist\/\/\d|d41d8cd98f00b204e9800998ecf8427e/.test(raw) ? raw : undefined;
+      return { id: String(a.id), name: a.name, picture, source: 'deezer' as const };
+    });
+    return { artists, more: artists.length > 0 && Boolean(page.next) };
   }
 
   async searchArtists(q: string): Promise<(ArtistRef & { picture?: string })[]> {

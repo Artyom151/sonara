@@ -8,7 +8,7 @@ import { usePlayer } from '../../store/player';
 import { useUi, type Route } from '../../store/ui';
 import { imageColors, playerBackdrop } from '../../theme/color';
 import { Art, Menu } from '../components/controls';
-import { PlaylistCover, coverPalette } from '../components/MixCover';
+import { PlaylistCover } from '../components/MixCover';
 import { blobToDataUrl, squareImage } from '../../account/image';
 import { toast } from '../components/Toast';
 import { ArtistScreen } from './Artist';
@@ -105,7 +105,9 @@ function Collection({
           <span className="spinner" />
         </div>
       )}
-      <TrackList tracks={tracks} context={{ title, id: contextId }} numbered playlistId={playlistId} meta="duration" />
+      <div className="picks-grid">
+        <TrackList tracks={tracks} context={{ title, id: contextId }} numbered playlistId={playlistId} meta="duration" />
+      </div>
     </div>
   );
 }
@@ -168,7 +170,6 @@ function LocalPlaylist({ r }: { r: Extract<Route, { name: 'local' }> }) {
   const push = useUi((s) => s.push);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   if (!p) return null;
-  const [a, b] = coverPalette(p.cover);
   return (
     <>
       <Collection
@@ -187,7 +188,7 @@ function LocalPlaylist({ r }: { r: Extract<Route, { name: 'local' }> }) {
           !p.tracks.length && (
             <div className="empty">
               <p>{t('emptyPlaylist')}</p>
-              <button className="btn small glass glass-press" style={{ background: `linear-gradient(135deg, ${a}, ${b})` }} onClick={() => push({ name: 'liked' })}>
+              <button className="btn primary small" onClick={() => push({ name: 'liked' })}>
                 <span>{t('addSongs')}</span>
               </button>
             </div>
@@ -263,8 +264,8 @@ function AllScreen({ r }: { r: Extract<Route, { name: 'all' }> }) {
         </div>
       )}
       {r.kind === 'mixes' && <div className="all-grid mixes">{data?.mixes.map((p) => <MixCard key={p.key} p={p} />)}</div>}
-      {r.kind === 'picks' && <TrackList tracks={personal.tracks.length ? personal.tracks : (data?.picks ?? [])} context={{ title }} meta="duration" />}
-      {r.kind === 'youtube' && <TrackList tracks={data?.youtube ?? []} context={{ title }} meta="plays" />}
+      {r.kind === 'picks' && <div className="picks-grid"><TrackList tracks={personal.tracks} context={{ title }} meta="duration" /></div>}
+      {r.kind === 'youtube' && <div className="picks-grid"><TrackList tracks={data?.youtube ?? []} context={{ title }} meta="plays" /></div>}
     </div>
   );
 }

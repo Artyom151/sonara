@@ -5,6 +5,51 @@ Russian version: [CHANGELOG_ru.md](CHANGELOG_ru.md).
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-26
+
+### Added
+- **Sonara Pulse interface** across mobile, tablet, and desktop: star-cutout artwork and portraits (preserved on both cover and lyrics views), pure monochrome black-and-white palette with full light and dark theme parity, and a bottom-anchored top-floating navigation dock with the original navbar icon set.
+- **Redesigned brand identity & monochrome splash screen**: new four-point star emblem (`mark.svg`, `logo.svg`, `logo-square.svg`), updated `scripts/gen-brand.mjs`, and a pure black-and-white startup animation (with the rotating conic rectangle removed).
+- **New Year mode** (enabled by default, toggleable in **Settings → Appearance → Interface**): whisper-thin fairy-light garland (under the desktop title bar and along the top edge on phones), soft frost rim, gentle 3-layer GPU-accelerated snowfall adapted for dark and light themes, and a subtle snowflake accent beside the home greeting. Fully respects reduced-motion settings.
+- **Interface scale presets** in Settings (`uiScale`): **Small (85%)**, **Medium (100%)**, and **Large (120%)** presented as theme-style selector cards using CSS `zoom` for proportional scaling across screens, controls, and dialogs.
+- **Real artist directory** (`ArtistDirectory`) powered by merged Deezer and SoundCloud search/browse results with artist portraits and deduplication, replacing the static shortlist.
+- **Geo-based artist picker for new accounts** (`src/player/geoArtists.ts`): anonymous country detection (IP lookup via `get.geojs.io` with 7-day cache and timezone/locale fallback, no permission prompts) tailored across 13 regions (`RU`, `UA`, `KZ`, `BY`, `US`, `GB`, `DE`, `FR`, `TR`, `JP`, `KR`, `BR`, `GLOBAL`) with manual region switcher chips and automatic onboarding after sign-up/demo login (including email confirmation flow).
+- **Community survey & wishlist inside Notifications**: unread indicator dot on the bell icon, region selector, preferred music source, feature wishlist chips, and free-text suggestion box (up to 500 characters), persisted locally and synced to Supabase via `submit_sonara_survey()`.
+- **Supabase survey & analytics migrations** (`0005_sonara_survey.sql`, `0006_sonara_stats_dev_handle.sql`): locked-down `public.survey_responses` table with RLS, validated `submit_sonara_survey()` RPC, and aggregated `get_sonara_stats()` RPC restricted to the developer handle (`@bash`).
+- **Developer badge** (`assets/developer.png`, `DeveloperBadge`) shown beside the creator's nickname across Profile, Menu, Settings, LookSheet, and Comments, with automatic light-theme inversion.
+- **Expanded haptics** (`src/ui/haptics.ts`): 11 distinct tactile patterns (`tap`, `playback`, `selection`, `toggle`, `like`, `unlike`, `success`, `warning`, `error`, `snap`, `longPress`) plus `hapticThrottle` for sliders and queue reordering on coarse pointers; native iOS haptics, CarPlay scene, and iOS 26 preview scripts.
+- **Responsive Sonara launch page** with particle wave, product film, scroll-choreographed mark/player transitions, and release downloads.
+- **Unit test coverage** (`tests/pulse-features.test.ts` and `tests/settings.test.ts`): expanded `test:unit` to **144 offline tests**, covering haptics, artist directory merging, case-insensitive artist selection, UI scale clamping, normalized title keys, daily pick rotation, geo region detection, and New Year mode defaults/toggling.
+
+### Changed
+- **Desktop full-screen player** rebuilt as a balanced 2-column layout (navigation sidebar removed) with centered artwork, star cutout, and a dedicated right panel for Queue, Lyrics, Comments, and Track Info.
+- **Lyrics playback & readability**: enlarged lyric typography with smooth GPU-composited blur/scale/opacity transitions (uniform font size and weight to eliminate layout jumps), word-by-word liquid fill timing, and `requestAnimationFrame` eased auto-scroll.
+- **Home tab decluttered & daily personalized "For you"**: removed Mixes for you, Deezer chart, YouTube trending, and generic trending track fallbacks; **For you** is strictly taste-matched with daily rotation (`localDayKey()`), unique normalized titles (`titleKey()`), and a pick-artists CTA when taste history is empty.
+- **Mobile Dynamic Island** reworked as an expanding playback capsule with refreshed controls.
+- **Settings & matte controls**: simplified appearance cards, matte dialogs/dropdowns, restored PNG navbar icons, centered wide-screen settings layout, and refreshed library/profile appearance editor (banner, page background, avatar frame) with extended music import.
+- **Wave & recommendations**: unified wide navigation and Wave controls, isolated recommendation queues, and recording history for queue continuation.
+- **Android build**: version bumped to `2.1.0` (`versionCode 2010099`), Android SDK path automatically passed to Gradle in `scripts/android-gradle.mjs`, and monochrome splash accent resources in `styles.xml`.
+- **iOS simulator tooling**: updated Capacitor/CarPlay Swift signatures and supported status bar options for iOS preview builds.
+- **Repository hygiene**: added `stats.html` (local developer analytics dashboard) to `.gitignore`.
+
+### Fixed
+- **Lyrics melody icon & countdown timer alignment**: horizontally centered `p.lyric-gap` (music note and `3 · 2 · 1` intro/break countdown) across mobile star lyrics, desktop lyrics panel, and the lyrics sheet with symmetric center transform origin.
+- **ArtistDirectory defensive handling**: guarded against missing/non-array `artists` payloads so malformed `/api/artists` responses can no longer crash the screen.
+- **Light theme contrast**: fixed light-mode lyrics text visibility, volume slider track contrast, and inverted monochrome assets (logo, navbar icons, developer badge, player action icons).
+- **Wide & short desktop layouts**: fixed dock label truncation for Russian tabs, star/title overlap on the desktop player, Wave back button and slider label alignment, and settings screen scrolling.
+- **Duplicate track menus**: prevented duplicate menus and added external music actions.
+- **New Year garland geometry**: switched bulbs from stretched SVG circles to crisp circular HTML elements anchored under the desktop title bar and along the top edge on phones.
+
+### Removed
+- **VK Music** search and branding.
+- **Interface tint settings** in favor of pure monochrome light/dark themes and custom player icons.
+- **In-app "Project analytics" tab** from Notifications (moved to a separate gitignored standalone dashboard backed by `get_sonara_stats()`).
+- **Freeform UI scale slider** (replaced by Small / Medium / Large preset cards).
+- **Rotating splash-screen glow rectangle** (`.splash-vignette` / `splash-sweep`).
+
+### Security
+- Direct table access on `public.survey_responses` is closed by RLS with no public read/write policies; submissions go through the validated `public.submit_sonara_survey()` RPC, and aggregated analytics in `public.get_sonara_stats()` verify the unique developer `username` (`'bash'`) rather than the non-unique `display_name`.
+
 ## [2.0.2] - 2026-11-28
 ### Changed
 - Dropdowns now open and close with perspective, edge-aware rotation and translateZ depth, including morphing between Repeat, Sleep timer and other nested choices.

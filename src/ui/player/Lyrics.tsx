@@ -54,17 +54,26 @@ function GapMark({ next, size }: { next: number; size: number }) {
   return <IconNote size={size} />;
 }
 
-/** The active line with word-sync: the words the playback has reached are bright. */
+/** The active line with word-sync: each word fills smoothly left-to-right as playback reaches it. */
 function WordsLine({ words }: { words: { time: number; text: string }[] }) {
   const pos = usePlayer((s) => s.position);
   return (
     <>
-      {words.map((w, i) => (
-        <span key={i} className={`lyric-word ${pos >= w.time ? 'on' : ''}`}>
-          {w.text}
-          {i < words.length - 1 ? ' ' : ''}
-        </span>
-      ))}
+      {words.map((w, i) => {
+        const next = words[i + 1];
+        const dur = next ? Math.min(0.7, Math.max(0.16, next.time - w.time)) : 0.42;
+        return (
+          <span key={i}>
+            <span
+              className={`lyric-word ${pos >= w.time ? 'on' : ''}`}
+              style={{ ['--word-dur' as string]: `${dur.toFixed(2)}s` }}
+            >
+              {w.text}
+            </span>
+            {i < words.length - 1 ? ' ' : ''}
+          </span>
+        );
+      })}
     </>
   );
 }
@@ -75,13 +84,46 @@ export function LyricsView({ lyrics, className }: { lyrics: Lyrics | null | unde
   const idx = usePlayer((s) => activeLine(lyrics, s.position));
   const box = useRef<HTMLDivElement>(null);
   const userScroll = useRef(0);
+  const scrollRaf = useRef<number | null>(null);
   const introRow = isGap(lyrics, -1) ? 1 : 0;
+
+  const stopScroll = () => {
+    if (scrollRaf.current !== null) {
+      cancelAnimationFrame(scrollRaf.current);
+      scrollRaf.current = null;
+    }
+  };
+
+  useEffect(() => stopScroll, []);
 
   useEffect(() => {
     if (idx + introRow < 0 || !box.current || Date.now() - userScroll.current < 3000) return;
-    const el = box.current.children[idx + introRow] as HTMLElement | undefined;
-    // scrollIntoView() would also scroll every scrollable ancestor and shift the whole interface.
-    if (el) box.current.scrollTo({ top: el.offsetTop - box.current.clientHeight / 2 + el.offsetHeight / 2, behavior: 'smooth' });
+    const container = box.current;
+    const el = container.children[idx + introRow] as HTMLElement | undefined;
+    if (!el) return;
+    const target = Math.max(0, Math.min(container.scrollHeight - container.clientHeight, el.offsetTop - container.clientHeight / 2 + el.offsetHeight / 2));
+    const reduce =
+      document.documentElement.dataset.reduceMotion === '1' ||
+      (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    stopScroll();
+    if (reduce) {
+      container.scrollTop = target;
+      return;
+    }
+    const start = container.scrollTop;
+    const delta = target - start;
+    if (Math.abs(delta) < 1) return;
+    const duration = Math.min(680, Math.max(420, Math.abs(delta) * 1.4));
+    const startedAt = performance.now();
+    const step = (now: number) => {
+      const progress = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - (1 - progress) ** 3.6;
+      container.scrollTop = start + delta * eased;
+      if (progress < 1) scrollRaf.current = requestAnimationFrame(step);
+      else scrollRaf.current = null;
+    };
+    scrollRaf.current = requestAnimationFrame(step);
+    return stopScroll;
   }, [idx, introRow]);
 
   if (lyrics === undefined) return <div className={`lyrics ${className ?? ''}`} />;
@@ -98,8 +140,12 @@ export function LyricsView({ lyrics, className }: { lyrics: Lyrics | null | unde
       </div>
     );
   const s = lyrics.synced;
+  const markManualScroll = () => {
+    userScroll.current = Date.now();
+    stopScroll();
+  };
   return (
-    <div ref={box} className={`lyrics ${className ?? ''}`} onWheel={() => (userScroll.current = Date.now())} onTouchMove={() => (userScroll.current = Date.now())}>
+    <div ref={box} className={`lyrics ${className ?? ''}`} onWheel={markManualScroll} onTouchMove={markManualScroll} onPointerDown={markManualScroll}>
       {introRow > 0 && (
         <p className={`lyric-gap ${idx < 0 ? 'active' : 'past'}`} onClick={() => seek(0)}>
           <GapMark next={s[0].time} size={26} />
@@ -129,10 +175,10 @@ export function LyricLine({ lyrics, fallback }: { lyrics: Lyrics | null | undefi
       <motion.span
         key={line || fallback}
         className="lyric-line"
-        initial={{ opacity: 0, y: 6 }}
-        animate={{ opacity: 1, y: 0 }}
-        exit={{ opacity: 0, y: -6 }}
-        transition={{ duration: 0.25 }}
+        initial={{ opacity: 0, y: 8, filter: 'blur(4px)' }}
+        animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+        exit={{ opacity: 0, y: -8, filter: 'blur(4px)' }}
+        transition={{ duration: 0.42, ease: [0.22, 1, 0.36, 1] }}
       >
         {line || fallback}
       </motion.span>

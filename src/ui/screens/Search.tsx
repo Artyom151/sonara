@@ -1,3 +1,4 @@
+import { ArtistDirectory, type Portrait } from '../components/ArtistDirectory';
 import { PulseHeader } from './Pulse';
 import { useEffect, useState } from 'react';
 import { api } from '../../core';
@@ -9,6 +10,7 @@ import { TrackList } from '../components/TrackRow';
 import { useT, useLang } from '../i18n';
 import { IconClose, IconSearch } from '../icons';
 import { SOURCE_ORDER, SOURCES, SourceIcon } from '../sources';
+import { useDesktop } from '../useMedia';
 import { useHome } from './Home';
 import { LibraryRow } from './Likes';
 
@@ -18,7 +20,8 @@ const SC_URL = /soundcloud\.com\/[^/]+\/sets\/|soundcloud\.com\/discover\/sets\/
 export function Search() {
   const ru = useLang() === 'ru';
   const t = useT();
-  const [kind,setKind] = useState('all');
+  const desktop = useDesktop();
+  const [kind, setKind] = useState('all');
   const [q, setQ] = useState('');
   const [source, setSource] = useState<'all' | Source>('all');
   const [result, setResult] = useState<SearchResult | null>(null);
@@ -62,13 +65,21 @@ export function Search() {
 
   const commit = () => { if (query) useLibrary.getState().pushSearch(query); };
   const trending = home.data?.picks.length ? home.data.picks : [...(home.data?.deezer ?? []), ...(home.data?.youtube ?? [])];
-  const genres = ru ? [['Рэп', 'Rap'], ['Хип-хоп', 'Hip-hop'], ['Электроника', 'Electronic']] : [['Rap', 'Rap'], ['Hip-hop', 'Hip-hop'], ['Electronic', 'Electronic']];
+  const genres = ru ? [['Рэп', 'Rap'], ['Хип-хоп', 'Hip-hop'], ['Электроника', 'Electronic'], ['Поп', 'Pop'], ['Рок', 'Rock'], ['Фонк', 'Phonk']] : [['Rap', 'Rap'], ['Hip-hop', 'Hip-hop'], ['Electronic', 'Electronic'], ['Pop', 'Pop'], ['Rock', 'Rock'], ['Phonk', 'Phonk']];
   const releaseRows = (items: Playlist[], title: string) => items.length > 0 && <section>
     <h2>{title}</h2>
-    {items.map((p) => <LibraryRow key={p.key} title={p.title} sub={p.subtitle} art={<Art src={p.artwork} seed={p.key} />} onClick={() => playlist(p)} />)}
+    <div className="release-grid">
+      {items.map((p) => <LibraryRow key={p.key} title={p.title} sub={p.subtitle} art={<Art src={p.artwork} seed={p.key} />} onClick={() => playlist(p)} />)}
+    </div>
   </section>;
+  const localArtists: Portrait[] = result ? [
+    ...(result.artists ?? []),
+    ...result.tracks
+      .filter((tr) => tr.artist && (result.tracks.length < 6 || tr.artist.toLowerCase().includes(query.toLowerCase())))
+      .map((tr): Portrait => ({ source: tr.source, id: tr.artistId, name: tr.artist, picture: tr.artistPicture || tr.artwork })),
+  ] : [];
   return (
-    <div className="screen sonara-page catalog-search"><PulseHeader/>
+    <div className="screen sonara-page catalog-search"><PulseHeader />
       <h1>{t('search')}</h1>
       <form className="catalog-field" role="search" onSubmit={(event) => {
         event.preventDefault();
@@ -88,22 +99,29 @@ export function Search() {
         {error && <div className="page-state" role="alert"><p>{error}</p><button className="filter-chip" onClick={() => retry(attempt + 1)}>{t('retry')}</button></div>}
         {result && <div className="catalog-results" onClick={commit}>
           <div className="filter-list pulse-types">
-            {Object.entries({all:t('all'),tracks:t('songs'),albums:ru?'Альбомы':'Albums',artists:ru?'Артисты':'Artists',playlists:t('playlists')}).map(([id,label])=>
-              <button key={id} className="filter-chip" aria-pressed={kind===id} onClick={()=>setKind(id)}>{label}</button>)}
+            {Object.entries({ all: t('all'), tracks: t('songs'), albums: ru ? 'Альбомы' : 'Albums', artists: ru ? 'Артисты' : 'Artists', playlists: t('playlists') }).map(([id, label]) =>
+              <button key={id} className="filter-chip" aria-pressed={kind === id} onClick={() => setKind(id)}>{label}</button>)}
           </div>
-          {kind!=='all' && !result[kind as 'tracks'|'artists'|'albums'|'playlists']?.length && <p className="page-state">{t('noResults')}</p>}
-          {(kind==='tracks'||kind==='all') && !!result.tracks.length && <section><h2>{t('songs')}</h2><TrackList tracks={result.tracks} context={{ title: query }} meta="duration" /></section>}
-          {(kind==='artists'||kind==='all') && !!result.artists?.length && <section><h2>{ru ? 'Артисты' : 'Artists'}</h2>
-            {result.artists.map((artist) => <LibraryRow key={artist.id} title={artist.name} art={<Art src={artist.picture} seed={artist.id} />} onClick={() => push({ name: 'artist', artistName: artist.name, id: artist.id, source: artist.source })} />)}
+          {kind !== 'all' && kind !== 'artists' && !result[kind as 'tracks' | 'artists' | 'albums' | 'playlists']?.length && <p className="page-state">{t('noResults')}</p>}
+          {(kind === 'artists' || kind === 'all') && <section><h2>{ru ? 'Артисты' : 'Artists'}</h2>
+            <ArtistDirectory
+              key={`${source}:${query}`}
+              query={query}
+              compact={kind === 'all'}
+              remote={source === 'all' || source === 'deezer' || source === 'soundcloud'}
+              local={localArtists}
+            />
           </section>}
-          {(kind==='albums'||kind==='all') && releaseRows(result.albums ?? [], ru ? 'Альбомы' : 'Albums')}
-          {(kind==='playlists'||kind==='all') && releaseRows(result.playlists, t('playlists'))}
-          {kind==='all' && !(result.tracks.length || result.playlists.length || result.albums?.length || result.artists?.length) && <p className="page-state">{t('noResults')}</p>}
+          {(kind === 'tracks' || kind === 'all') && !!result.tracks.length && <section><h2>{t('songs')}</h2><div className="picks-grid"><TrackList tracks={result.tracks} context={{ title: query }} meta="duration" /></div></section>}
+          {(kind === 'albums' || kind === 'all') && releaseRows(result.albums ?? [], ru ? 'Альбомы' : 'Albums')}
+          {(kind === 'playlists' || kind === 'all') && releaseRows(result.playlists, t('playlists'))}
+          {kind === 'all' && !(result.tracks.length || result.playlists.length || result.albums?.length || localArtists.length) && <p className="page-state">{t('noResults')}</p>}
         </div>}
       </> : <>
+        <section><h2>{ru ? 'Артисты' : 'Artists'}</h2><ArtistDirectory query="" compact /></section>
         <section>
           <h2>{ru ? 'Актуальное' : 'Trending'}</h2>
-          {trending.length ? <TrackList tracks={trending.slice(0, 4)} context={{ title: t('trendingNow') }} /> : home.loading ? (
+          {trending.length ? <div className="picks-grid"><TrackList tracks={trending.slice(0, desktop ? 8 : 4)} context={{ title: t('trendingNow') }} /></div> : home.loading ? (
             <div className="loading-rows" aria-busy="true"><i /><i /><i /><i /></div>
           ) : <p className="page-state">{home.error ? t('loadingError') : t('noResults')}</p>}
         </section>

@@ -3,6 +3,7 @@ import { useEq, EQ_PRESETS, EQ_RANGE, type EqPresetId } from '../../player/equal
 import { EQ_FREQS } from '../../player/audioGraph';
 import { useAudioDevice } from '../../platform/audioDevices';
 import { useT } from '../i18n';
+import { haptic, hapticThrottle } from '../haptics';
 import { Select, Toggle } from './controls';
 
 const label = (f: number) => (f >= 1000 ? `${f / 1000}k` : String(f));
@@ -14,10 +15,17 @@ const label = (f: number) => (f >= 1000 ? `${f / 1000}k` : String(f));
 function EqBand({ value, hz, onChange }: { value: number; hz: string; onChange: (db: number) => void }) {
   const track = useRef<HTMLDivElement>(null);
   const drag = useRef(false);
+  const lastDb = useRef(value);
   const set = (clientY: number) => {
     const r = track.current!.getBoundingClientRect();
     const k = Math.min(1, Math.max(0, (clientY - r.top) / r.height));
-    onChange(EQ_RANGE - k * 2 * EQ_RANGE);
+    const v = EQ_RANGE - k * 2 * EQ_RANGE;
+    const crossedZero = (lastDb.current < 0 && v >= 0) || (lastDb.current > 0 && v <= 0);
+    const hitEdge = (Math.abs(v) >= EQ_RANGE && Math.abs(lastDb.current) < EQ_RANGE);
+    if (crossedZero || hitEdge) haptic('snap');
+    else if (Math.abs(v - lastDb.current) >= 0.8) hapticThrottle('selection', 50, `eq-${hz}`);
+    lastDb.current = v;
+    onChange(v);
   };
   // Position from the top, in percent: +12 dB at the top, -12 dB at the bottom.
   const top = ((EQ_RANGE - value) / (2 * EQ_RANGE)) * 100;
@@ -34,6 +42,7 @@ function EqBand({ value, hz, onChange }: { value: number; hz: string; onChange: 
         aria-valuemin={-EQ_RANGE}
         aria-valuemax={EQ_RANGE}
         aria-valuenow={value}
+        data-haptic="custom"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = true;
@@ -104,7 +113,7 @@ export function EqPanel() {
               <span className="cell-label">{t('eqPerDevice')}</span>
               <Toggle checked={eq.perDevice} onChange={eq.setPerDevice} />
             </div>
-            <button className="cell noicon" onClick={eq.reset}>
+            <button className="cell noicon" data-haptic="custom" onClick={() => { haptic('snap'); eq.reset(); }}>
               <span className="cell-label">{t('eqReset')}</span>
             </button>
           </>

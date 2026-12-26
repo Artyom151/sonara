@@ -6,10 +6,11 @@ import { SOURCE_ORDER, SOURCES } from '../sources';
 import { useEffect, useState } from 'react';
 import { isTauri, platformName } from '../../platform';
 import { useLibrary } from '../../store/library';
-import { useSettings } from '../../store/settings';
+import { clampUiScale, useSettings } from '../../store/settings';
 import { useUi } from '../../store/ui';
 import { Logo } from '../components/Brand';
 import { Select, Toggle } from '../components/controls';
+import { haptic } from '../haptics';
 import { toast } from '../components/Toast';
 import { openExternal } from '../components/actions';
 import { useLang, useT } from '../i18n';
@@ -17,6 +18,7 @@ import { IconChevronLeft, IconChevronRight, IconDiscord, IconMusic, IconQuote, I
 import { useAccount } from '../../account/store';
 import { pull, useCloud } from '../../account/cloud';
 import { Avatar } from '../components/Avatar';
+import { DeveloperBadge, isDeveloper } from '../components/DeveloperBadge';
 import { useDesktop } from '../useMedia';
 
 const REGIONS = ['US', 'GB', 'DE', 'FR', 'RU', 'UA', 'KZ', 'BR', 'JP', 'KR', 'IN', 'TR', 'PL', 'ES', 'IT', 'CA', 'AU'];
@@ -153,7 +155,16 @@ function AppearanceSettings() {
   const ru = useLang() === 'ru';
   const desktop = useDesktop();
   const s = useSettings();
+  const scale = clampUiScale(s.uiScale);
   const themes = [['system', t('themeSystem')], ['light', t('themeLight')], ['dark', t('themeDark')]] as const;
+  const scalePresets: [number, 'small' | 'medium' | 'large', string][] = [
+    [0.85, 'small', t('uiScaleSmall')],
+    [1, 'medium', t('uiScaleMedium')],
+    [1.2, 'large', t('uiScaleLarge')],
+  ];
+  const activeScale = scalePresets.reduce((best, cur) =>
+    Math.abs(cur[0] - scale) < Math.abs(best[0] - scale) ? cur : best,
+  )[1];
   return (
     <section id="settings-appearance" className="appearance-panel">
       <h2>{t('appearance')}</h2>
@@ -166,10 +177,34 @@ function AppearanceSettings() {
           </button>
         ))}
       </div>
+      <h3 id="appearance-scale">{t('uiScale')}</h3>
+      <div className="appearance-themes appearance-scales" role="group" aria-labelledby="appearance-scale">
+        {scalePresets.map(([value, key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className="appearance-theme"
+            data-haptic="custom"
+            aria-pressed={activeScale === key}
+            onClick={() => {
+              haptic('snap');
+              s.set({ uiScale: value });
+            }}
+          >
+            <span className={`appearance-sample scale-sample scale-${key}`} aria-hidden="true">
+              <i /><i /><b />
+            </span>
+            <span>{label}</span>
+          </button>
+        ))}
+      </div>
       <h3>{ru ? 'Интерфейс' : 'Interface'}</h3>
       <div className="group appearance-options">
         <Cell noicon label={t('islandPlayer')} hint={t(desktop ? 'islandPlayerHintDesk' : 'islandPlayerHint')}>
           <Toggle checked={s.islandPlayer} onChange={(v) => s.set({ islandPlayer: v })} />
+        </Cell>
+        <Cell noicon label={t('newYearMode')} hint={t('newYearModeHint')}>
+          <Toggle checked={s.newYearMode} onChange={(v) => s.set({ newYearMode: v })} />
         </Cell>
       </div>
       <h3>{ru ? 'Анимация и язык' : 'Motion and language'}</h3>
@@ -262,7 +297,10 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
             <div className="cell" style={{ gap: 12 }}>
               <Avatar avatar={account.profile.avatar} name={account.profile.displayName} size={40} />
               <span className="cell-label">
-                {account.profile.displayName}
+                <span className="dev-name">
+                  <span>{account.profile.displayName}</span>
+                  {isDeveloper(account.profile) && <DeveloperBadge size={15} />}
+                </span>
                 <small>
                   @{account.profile.username} · {account.mode === 'supabase' ? t('modeCloud') : t('modeLocal')}
                 </small>

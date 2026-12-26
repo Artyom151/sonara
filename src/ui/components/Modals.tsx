@@ -43,6 +43,8 @@ import { CommentsPanel } from '../account/Comments';
 import { SourceMark } from './TrackRow';
 import { openExternal, shareTrack } from './actions';
 import { openArtistPage, splitArtists } from '../artists';
+import { haptic, hapticThrottle } from '../haptics';
+import { SurveyPanel } from './SurveyPanel';
 import { toast } from './Toast';
 
 const REPEAT_LABEL: Record<Repeat, StrKey> = { off: 'repeatOff', all: 'repeatAll', one: 'repeatOne' };
@@ -107,18 +109,18 @@ function TrackMenu({ m }: { m: Extract<Modal, { type: 'track' }> }) {
     // A live, endless wave built around this track (player/wave.ts).
     { label: t('waveFromThisTrack'), icon: <IconWaveform size={18} />, onSelect: () => void startWave({ kind: 'track', track }), separatorBefore: true },
     { label: t('whyThis'), icon: <IconWaveform size={18} />, onSelect: () => openWhy(track) },
-    { label: t('playNext'), icon: <IconQueue size={18} />, onSelect: () => (usePlayer.getState().playNext(track), toast(t('added'))) },
-    { label: t('addToQueue'), icon: <IconMusicList size={18} />, onSelect: () => (usePlayer.getState().addToQueue([track]), toast(t('added'))) },
+    { label: t('playNext'), icon: <IconQueue size={18} />, onSelect: () => (haptic('success'), usePlayer.getState().playNext(track), toast(t('added'))) },
+    { label: t('addToQueue'), icon: <IconMusicList size={18} />, onSelect: () => (haptic('success'), usePlayer.getState().addToQueue([track]), toast(t('added'))) },
     { label: t('addToPlaylist'), icon: <IconPlus size={18} />, onSelect: () => setTimeout(() => open({ type: 'addToPlaylist', tracks: [track] })) },
     downloaded
-      ? { label: t('removeDownload'), icon: <IconDownload size={18} filled />, onSelect: () => void removeDownload(track.key) }
-      : { label: t('download'), icon: <IconDownload size={18} />, onSelect: () => (download([track]), toast(t('downloadQueued'))) },
-    { label: liked ? t('unlike') : t('like'), icon: <IconHeart size={18} filled={liked} />, onSelect: () => useLibrary.getState().toggleLike(track), separatorBefore: true },
-    { label: t('dislike'), icon: <IconBan size={18} />, checked: disliked, onSelect: () => useLibrary.getState().toggleDislike(track) },
-    { label: t('share'), icon: <IconShare size={18} />, onSelect: () => shareTrack(track, t('copied')), separatorBefore: true },
+      ? { label: t('removeDownload'), icon: <IconDownload size={18} filled />, onSelect: () => (haptic('warning'), void removeDownload(track.key)) }
+      : { label: t('download'), icon: <IconDownload size={18} />, onSelect: () => (haptic('success'), download([track]), toast(t('downloadQueued'))) },
+    { label: liked ? t('unlike') : t('like'), icon: <IconHeart size={18} filled={liked} />, onSelect: () => (haptic(liked ? 'unlike' : 'like'), useLibrary.getState().toggleLike(track)), separatorBefore: true },
+    { label: t('dislike'), icon: <IconBan size={18} />, checked: disliked, onSelect: () => (haptic(disliked ? 'tap' : 'warning'), useLibrary.getState().toggleDislike(track)) },
+    { label: t('share'), icon: <IconShare size={18} />, onSelect: () => (haptic('success'), shareTrack(track, t('copied'))), separatorBefore: true },
     ...(track.url && !youtubeUrl ? [{ label: `${t('openIn')} ${sourceName(track.source)}`, icon: <IconExternal size={18} />, onSelect: () => openExternal(track.url!) }] : []),
     ...(m.playlistId
-      ? [{ label: t('removeFromPlaylist'), icon: <IconTrash size={18} />, destructive: true, onSelect: () => useLibrary.getState().removeFromPlaylist(m.playlistId!, track.key) }]
+      ? [{ label: t('removeFromPlaylist'), icon: <IconTrash size={18} />, destructive: true, onSelect: () => (haptic('warning'), useLibrary.getState().removeFromPlaylist(m.playlistId!, track.key)) }]
       : []),
   ];
 
@@ -142,7 +144,15 @@ function TrackMenu({ m }: { m: Extract<Modal, { type: 'track' }> }) {
           <div key={i}>
             <button
               className={`action ${it.destructive ? 'destructive' : ''}`}
-              onClick={() => (it.children ? setSubOpen(subOpen === i ? null : i) : (close(), it.onSelect?.()))}
+              onClick={() => {
+                if (it.children) {
+                  haptic('tap');
+                  return setSubOpen(subOpen === i ? null : i);
+                }
+                haptic(it.destructive ? 'warning' : 'selection');
+                close();
+                it.onSelect?.();
+              }}
             >
               {it.icon}
               <span>{it.label}</span>
@@ -194,6 +204,7 @@ function AddToPlaylist({ m }: { m: Extract<Modal, { type: 'addToPlaylist' }> }) 
             disabled={has}
             style={{ opacity: has ? 0.5 : 1 }}
             onClick={() => {
+              haptic('success');
               useLibrary.getState().addToPlaylist(p.id, m.tracks);
               toast(`${t('added')}: ${p.title}`);
               close();
@@ -280,6 +291,7 @@ export function QueueRows({ mobile = false }: {mobile?: boolean}) {
     const row = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-queue-index]');
     const to = Number(row?.dataset.queueIndex);
     if (!row || !Number.isInteger(to) || to === dragIndex.current) return;
+    hapticThrottle('snap', 60, 'queue-move');
     usePlayer.getState().moveAt(dragIndex.current, to);
     dragIndex.current = to;
   };
@@ -320,6 +332,7 @@ export function QueueRows({ mobile = false }: {mobile?: boolean}) {
               onPointerDown={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                haptic('longPress');
                 dragIndex.current = index + i;
                 suppressClick.current = true;
                 setDragging(true);
@@ -342,6 +355,7 @@ export function QueueRows({ mobile = false }: {mobile?: boolean}) {
               aria-label={t('removeFromQueue')}
               onClick={(e) => {
                 e.stopPropagation();
+                haptic('warning');
                 usePlayer.getState().removeAt(index + i);
               }}
             >
@@ -387,7 +401,7 @@ function Confirm({ m }: { m: Extract<Modal, { type: 'confirm' }> }) {
       onClose={close}
       actions={[
         { label: t('cancel'), onPress: close },
-        { label: m.action, destructive: m.destructive, onPress: () => (close(), m.onConfirm()) },
+        { label: m.action, destructive: m.destructive, onPress: () => (haptic(m.destructive ? 'warning' : 'success'), close(), m.onConfirm()) },
       ]}
     />
   );
@@ -421,8 +435,11 @@ function NotificationsSheet() {
   const info = usePendingUpdate();
   const close = useUi((s) => s.close);
   return (
-    <Sheet open onClose={close} title={ru ? 'Уведомления' : 'Notifications'}>
-      {info ? <UpdateRow info={info} onAction={close} /> : <p className="empty">{ru ? 'Новых уведомлений нет' : 'No new notifications'}</p>}
+    <Sheet open onClose={close} title={ru ? 'Уведомления' : 'Notifications'} full>
+      <div className="notifications-sheet">
+        {info && <UpdateRow info={info} onAction={close} />}
+        <SurveyPanel />
+      </div>
     </Sheet>
   );
 }

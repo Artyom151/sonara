@@ -11,6 +11,8 @@ import { Avatar } from '../components/Avatar';
 import { useLang, useT } from '../i18n';
 import { IconChevronRight, IconGear, IconPlay, IconShare } from '../icons';
 import { toast } from '../components/Toast';
+import { DeveloperBadge, isDeveloper } from '../components/DeveloperBadge';
+import { NavBar } from './Detail';
 
 export function Profile() {
   const t = useT();
@@ -45,15 +47,25 @@ export function Profile() {
   };
   return (
     <div className="screen sonara-page profile-screen">
+      <NavBar
+        title={t('profile')}
+        right={
+          <button className="glass glass-icon glass-press" aria-label={t('settings')} onClick={() => push({ name: 'settings' })}>
+            <IconGear size={20} />
+          </button>
+        }
+      />
       {user && (backdrop ? <div className="profile-wash" style={{ backgroundImage: `linear-gradient(120deg, ${backdrop.from}, ${backdrop.to})` }} /> :
         recentArtwork && <img className="profile-wash" src={recentArtwork} alt="" />)}
       <header className={`profile-header ${user ? 'profile-with-banner' : ''}`}>
         {user && <ProfileBanner />}
-        <button className="icon-button profile-settings" aria-label={t('settings')} onClick={() => push({ name: 'settings' })}><IconGear size={23} /></button>
         {user ? <div className={`profile-frame profile-avatar-overlap frame-${frame}`}>
           <Avatar avatar={user.avatar} name={user.displayName || t('listener')} size={86} />
         </div> : <Avatar name={t('listener')} size={112} />}
-        <h1>{user?.displayName || t('listener')}</h1>
+        <h1 className="dev-name">
+          <span>{user?.displayName || t('listener')}</span>
+          {isDeveloper(user) && <DeveloperBadge size={24} />}
+        </h1>
         {user && <p className="profile-handle">@{user.username}</p>}
         {user?.bio && <p className="profile-bio">{user.bio}</p>}
         <div className="profile-counts">
@@ -68,14 +80,16 @@ export function Profile() {
       </header>
       {!!playlists.length && <section>
         <header className="content-heading"><h2>{t('yourPlaylists')}</h2></header>
-        {playlists.map((playlist) => <LibraryRow
-          key={playlist.id}
-          art={<PlaylistCover p={playlist} />}
-          title={playlist.title}
-          sub={`${playlist.tracks.length} ${t('tracks')}`}
-          onClick={() => push({ name: 'local', id: playlist.id })}
-          action={<button className="icon-button" disabled={!playlist.tracks.length} aria-label={`${t('play')} · ${playlist.title}`} onClick={() => usePlayer.getState().playQueue(playlist.tracks, 0, { title: playlist.title, id: playlist.id })}><IconPlay size={17} /></button>}
-        />)}
+        <div className="library-rows">
+          {playlists.map((playlist) => <LibraryRow
+            key={playlist.id}
+            art={<PlaylistCover p={playlist} />}
+            title={playlist.title}
+            sub={`${playlist.tracks.length} ${t('tracks')}`}
+            onClick={() => push({ name: 'local', id: playlist.id })}
+            action={<button className="icon-button" disabled={!playlist.tracks.length} aria-label={`${t('play')} · ${playlist.title}`} onClick={() => usePlayer.getState().playQueue(playlist.tracks, 0, { title: playlist.title, id: playlist.id })}><IconPlay size={17} /></button>}
+          />)}
+        </div>
       </section>}
       {!!recent && <section>
         <header className="content-heading"><h2>{t('recentlyPlayed')}</h2><button className="icon-button" aria-label={t('seeAll')} onClick={() => push({ name: 'recent' })}><IconChevronRight size={17} /></button></header>

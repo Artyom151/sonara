@@ -6,6 +6,7 @@ import { useSettings } from '../../store/settings';
 import { usePlayer } from '../../store/player';
 import { useUi } from '../../store/ui';
 import { Art, Slider, Toggle } from '../components/controls';
+import { haptic } from '../haptics';
 import { EqBars, SourceMark } from '../components/TrackRow';
 import { useWaveColors, useWavePlaying } from '../desktop/WaveHero';
 import { WaveOrb } from '../desktop/WaveOrb';
@@ -31,17 +32,17 @@ import { useHome } from './Home';
 
 /** Mood presets map to style queries; the engine resolves them via tags + search. */
 const MOODS: { key: StrKey; query: string; Icon: (p: { size?: number; filled?: boolean }) => React.ReactNode; color: string }[] = [
-  { key: 'moodEnergy', query: 'energetic workout', Icon: IconBolt, color: '#ffd60a' },
-  { key: 'moodChill', query: 'chill', Icon: IconWind, color: '#64d2ff' },
-  { key: 'moodFocus', query: 'lofi', Icon: IconHeadphones, color: '#30d158' },
-  { key: 'moodNight', query: 'night drive synthwave', Icon: IconMoon, color: '#bf5af2' },
-  { key: 'moodParty', query: 'party dance', Icon: IconSparkles, color: '#ff9f0a' },
-  { key: 'moodSad', query: 'sad', Icon: IconRain, color: '#8e9bb5' },
-  { key: 'moodPhonk', query: 'phonk', Icon: IconCar, color: '#ff453a' },
-  { key: 'moodRomance', query: 'love r&b', Icon: IconHeart, color: '#ff6482' },
+  { key: 'moodEnergy', query: 'energetic workout', Icon: IconBolt, color: '#ffffff' },
+  { key: 'moodChill', query: 'chill', Icon: IconWind, color: '#c9c9c9' },
+  { key: 'moodFocus', query: 'lofi', Icon: IconHeadphones, color: '#b4b4b4' },
+  { key: 'moodNight', query: 'night drive synthwave', Icon: IconMoon, color: '#dedede' },
+  { key: 'moodParty', query: 'party dance', Icon: IconSparkles, color: '#d0d0d0' },
+  { key: 'moodSad', query: 'sad', Icon: IconRain, color: '#9c9c9c' },
+  { key: 'moodPhonk', query: 'phonk', Icon: IconCar, color: '#e6e6e6' },
+  { key: 'moodRomance', query: 'love r&b', Icon: IconHeart, color: '#bdbdbd' },
 ];
 
-/** The wave: one button starts it; the tuning lives in a layer styled like the full-screen player. */
+/** Playback, tuning, and the upcoming queue share one page. */
 export function WaveScreen() {
   const t = useT();
   const pop = useUi((s) => s.pop);
@@ -74,15 +75,24 @@ export function WaveScreen() {
           </div>
 
           <div className="wave-controls">
-            <button className="wave-play glass-press" onClick={start} disabled={wave.status === 'loading'} aria-label={playing ? t('pause') : t('play')}>
+            <button
+              className="wave-play glass-press"
+              data-haptic="custom"
+              onClick={() => {
+                haptic('playback');
+                start();
+              }}
+              disabled={wave.status === 'loading'}
+              aria-label={playing ? t('pause') : t('play')}
+            >
               {playing ? <IconPause size={34} /> : <IconPlay size={34} />}
             </button>
             {wave.active && (
               <div className="wave-side">
-                <button className="glass glass-icon glass-press" onClick={() => rerollWave()} aria-label={t('reroll')} title={t('reroll')}>
+                <button className="glass glass-icon glass-press" data-haptic="custom" onClick={() => { haptic('selection'); rerollWave(); }} aria-label={t('reroll')} title={t('reroll')}>
                   <IconShuffle size={18} />
                 </button>
-                <button className="glass glass-icon glass-press" onClick={stopWave} aria-label={t('stop')} title={t('stop')}>
+                <button className="glass glass-icon glass-press" data-haptic="custom" onClick={() => { haptic('warning'); stopWave(); }} aria-label={t('stop')} title={t('stop')}>
                   <IconClose size={16} />
                 </button>
               </div>
@@ -139,7 +149,7 @@ function WaveTuning() {
         <h3 className="wave-section">{t('waveMoods')}</h3>
         <div className="wt-chips">
           {MOODS.map((m) => (
-            <button key={m.key} className="wave-mood-chip glass-press" style={{ ['--mood' as string]: m.color }} onClick={() => { startWave({ kind: 'query', query: m.query }, t(m.key)); }}>
+            <button key={m.key} data-haptic="custom" className="wave-mood-chip glass-press" style={{ ['--mood' as string]: m.color }} onClick={() => { haptic('selection'); startWave({ kind: 'query', query: m.query }, t(m.key)); }}>
               <span>{m.Icon({ size: 16, filled: true })}</span>
               {t(m.key)}
             </button>
@@ -151,7 +161,7 @@ function WaveTuning() {
           <h3 className="wave-section">{t('browseGenres')}</h3>
           <div className="wt-chips">
             {home.data.trending.slice(0, 12).map((g) => (
-              <button key={g.urn} className="wave-genre-chip glass-press" onClick={() => { startWave({ kind: 'genre', urn: g.urn, title: g.title }); }}>
+              <button key={g.urn} data-haptic="custom" className="wave-genre-chip glass-press" onClick={() => { haptic('selection'); startWave({ kind: 'genre', urn: g.urn, title: g.title }); }}>
                 {g.title}
               </button>
             ))}
@@ -197,6 +207,7 @@ function WaveRow({ track, reason, index, now, playing }: { track: import('../../
           aria-label={t('lessLikeThis')}
           onClick={(e) => {
             e.stopPropagation();
+            haptic('warning');
             useLibrary.getState().toggleDislike(track);
             const p = usePlayer.getState();
             const i = p.queue.findIndex((x, j) => j > p.index && x.key === track.key);

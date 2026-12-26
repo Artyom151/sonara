@@ -49,6 +49,7 @@ function lazyCoreApi(): SonaraApi {
     likers: call('likers'),
     tagTracks: call('tagTracks'),
     clientId: call('clientId'),
+    artistDirectory: call('artistDirectory'),
     artist: call('artist'),
     importLink: call('importLink'),
     forgetStream: (key) => void load().then((a) => a.forgetStream?.(key)),

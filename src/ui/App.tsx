@@ -16,6 +16,7 @@ import { TitleBar, isMac } from './desktop/TitleBar';
 import { isTauri } from '../platform';
 import { useDesktop } from './useMedia';
 import { Toasts } from './components/Toast';
+import { NewYearOverlay } from './components/NewYearOverlay';
 import { WhySheet } from './components/WhySheet';
 import { IslandPlayer } from './components/IslandPlayer';
 import { UpdateNotice } from './components/UpdateNotice';
@@ -124,7 +125,11 @@ export function App() {
       className={`app sonara-shell ${desktop ? 'desk' : ''} ${isTauri && isMac ? 'mac' : ''}`}
       onPointerDownCapture={(event) => {
         const target = event.target as HTMLElement;
-        if (target.closest('button,[role="button"],[role="switch"],[role="slider"],.seg')) haptic('tap');
+        const control = target.closest('button,[role="button"],[role="switch"],[role="slider"],.seg,input[type="range"]');
+        if (!event.isPrimary || !control || control.matches(':disabled') || control.closest('[data-haptic="custom"]')) return;
+        if (control.matches('.pl-play,.mini-play,.mini-btn,.wave-play,.wave-hero-play,.pl-transport .pl-btn')) haptic('playback');
+        else if (control.matches('.nav-item,.seg,.filter-chip,.pulse-types button')) haptic('selection');
+        else haptic('tap');
       }}
     >
       <ThemeController />
@@ -142,6 +147,7 @@ export function App() {
       <WhySheet />
       <UpdateNotice />
       <Handoff />
+      <NewYearOverlay />
       <AnimatePresence>{splash && <Splash key="splash" onDone={done} />}</AnimatePresence>
     </div>
     </MotionConfig>

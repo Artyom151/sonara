@@ -5,12 +5,12 @@ import { persist } from 'zustand/middleware';
 
 /** Gradient pairs for the banner and the background. */
 export const LOOK_GRADIENTS: { from: string; to: string }[] = [
-  { from: '#8b5cf6', to: '#ec4899' },
-  { from: '#0ea5e9', to: '#6366f1' },
-  { from: '#f97316', to: '#ef4444' },
-  { from: '#22c55e', to: '#0d9488' },
-  { from: '#f59e0b', to: '#f43f5e' },
-  { from: '#1e293b', to: '#0f172a' },
+  { from: '#3a3b40', to: '#15161a' },
+  { from: '#55565c', to: '#1f2024' },
+  { from: '#6e6f75', to: '#2a2b30' },
+  { from: '#45464b', to: '#101114' },
+  { from: '#86878c', to: '#38393e' },
+  { from: '#26272b', to: '#0c0d0f' },
 ];
 
 /** Frame styles around the avatar; 0 is no frame. */

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { createPortal } from 'react-dom';
 import { IconCheck, IconClose, IconChevronDown, IconChevronLeft, IconChevronRight } from '../icons';
 import { MENU_CONTENT_SPRING, MENU_SPRING } from '../glass/sdk';
+import { haptic, hapticThrottle } from '../haptics';
 import { refreshGlass } from '../glass/liquid';
 import { needsNativeArtwork, proxiedArtwork } from '../artwork';
 
@@ -21,8 +22,12 @@ export function Toggle({ checked, onChange, disabled }: { checked: boolean; onCh
   const x = useMotionValue(checked ? travel : 0);
   const sx = useSpring(x, { stiffness: 600, damping: 36 });
   const dragged = useRef(false);
+  const crossed = useRef(checked);
 
-  useEffect(() => x.set(checked ? travel : 0), [checked, travel, x]);
+  useEffect(() => {
+    x.set(checked ? travel : 0);
+    crossed.current = checked;
+  }, [checked, travel, x]);
 
   const fill = useTransform(sx, [0, travel], [0, 1]);
 
@@ -32,24 +37,36 @@ export function Toggle({ checked, onChange, disabled }: { checked: boolean; onCh
       aria-checked={checked}
       disabled={disabled}
       className="toggle"
+      data-haptic="custom"
       style={{ opacity: disabled ? 0.4 : 1 }}
       onPointerDown={(e) => {
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         setPressed(true);
         dragged.current = false;
+        crossed.current = checked;
       }}
       onPointerMove={(e) => {
         if (!pressed) return;
         const r = e.currentTarget.getBoundingClientRect();
         const pos = Math.min(travel, Math.max(0, e.clientX - r.left - KW / 2 - 2));
         if (Math.abs(pos - x.get()) > 3) dragged.current = true;
-        if (dragged.current) x.set(pos);
+        if (dragged.current) {
+          x.set(pos);
+          const half = pos > travel / 2;
+          if (half !== crossed.current) {
+            crossed.current = half;
+            haptic('selection');
+          }
+        }
       }}
       onPointerUp={() => {
         setPressed(false);
         const next = dragged.current ? x.get() > travel / 2 : !checked;
         x.set(next ? travel : 0);
-        if (next !== checked) onChange(next);
+        if (next !== checked) {
+          haptic('toggle');
+          onChange(next);
+        }
       }}
       onPointerCancel={() => {
         setPressed(false);
@@ -271,7 +288,11 @@ function MenuSurface({
                 aria-haspopup={item.children ? 'menu' : undefined}
                 {...hoverProps(i)}
                 onClick={() => {
-                  if (item.children) return onOpen(item);
+                  if (item.children) {
+                    haptic('tap');
+                    return onOpen(item);
+                  }
+                  haptic(item.destructive ? 'warning' : 'selection');
                   onClose();
                   item.onSelect?.();
                 }}
@@ -382,11 +403,16 @@ export function Slider({
 }) {
   const track = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(false);
+  const lastHaptic = useRef(value);
   const pct = ((value - min) / (max - min)) * 100;
   const set = (clientX: number) => {
     const r = track.current!.getBoundingClientRect();
     let v = min + Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * (max - min);
     if (step) v = Math.round(v / step) * step;
+    const edge = (v <= min && lastHaptic.current > min) || (v >= max && lastHaptic.current < max);
+    if (edge) haptic('snap');
+    else if (Math.abs(v - lastHaptic.current) >= (step || (max - min) * 0.04)) hapticThrottle('selection', 45, 'slider');
+    lastHaptic.current = v;
     onChange(v);
   };
   return (
@@ -395,6 +421,7 @@ export function Slider({
       <div
         ref={track}
         className={`slider-track ${active ? 'active' : ''}`}
+        data-haptic="custom"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           setActive(true);
@@ -418,7 +445,10 @@ export function Slider({
 export function Sheet({ open, onClose, children, title, full, variant, closeLabel }: { open: boolean; onClose: () => void; children: ReactNode; title?: ReactNode; full?: boolean; variant?: 'list'; closeLabel?: string }) {
   const sheetDrag = useDragControls();
   const onDragEnd = (_: unknown, info: PanInfo) => {
-    if (info.offset.y > 120 || info.velocity.y > 600) onClose();
+    if (info.offset.y > 120 || info.velocity.y > 600) {
+      haptic('snap');
+      onClose();
+    }
   };
   return createPortal(
     <AnimatePresence>
@@ -502,8 +532,12 @@ export function Alert({
                   <button
                     key={a.label}
                     disabled={a.disabled}
+                    data-haptic="custom"
                     className={`alert-btn ${a.primary ? 'primary' : ''} ${a.destructive ? 'destructive' : ''}`}
-                    onClick={a.onPress}
+                    onClick={() => {
+                      haptic(a.destructive ? 'warning' : a.primary ? 'selection' : 'tap');
+                      a.onPress();
+                    }}
                   >
                     {a.label}
                   </button>

@@ -1,6 +1,7 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { seek } from '../../player/engine';
 import { usePlayer } from '../../store/player';
+import { haptic, hapticThrottle } from '../haptics';
 import { fmtTime, useLang } from '../i18n';
 
 export function Scrubber({ compact }: { compact?: boolean }) {
@@ -32,6 +33,7 @@ export function Scrubber({ compact }: { compact?: boolean }) {
           disabled={!duration}
           aria-label={ru ? 'Позиция воспроизведения' : 'Playback position'}
           aria-valuetext={fmtTime(pos)}
+          data-haptic="custom"
           onPointerDown={(event) => {
             if (event.button !== 0 || !duration) return;
             event.preventDefault();
@@ -39,13 +41,17 @@ export function Scrubber({ compact }: { compact?: boolean }) {
             event.currentTarget.focus();
             event.currentTarget.setPointerCapture(event.pointerId);
             pointer.current = event.pointerId;
+            haptic('tap');
             setDrag(timeAt(event));
           }}
           onPointerMove={(event) => {
-            if (pointer.current === event.pointerId) setDrag(timeAt(event));
+            if (pointer.current !== event.pointerId) return;
+            setDrag(timeAt(event));
+            hapticThrottle('selection', 60, 'scrubber');
           }}
           onPointerUp={(event) => {
             if (pointer.current !== event.pointerId) return;
+            haptic('snap');
             seek(timeAt(event));
             cancel();
           }}

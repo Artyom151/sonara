@@ -10,6 +10,7 @@ export interface Track {
   title: string;
   artist: string;
   artistId?: string;
+  artistPicture?: string;
   artwork?: string;
   artworkLarge?: string;
   /** seconds */
@@ -136,6 +137,7 @@ export interface SonaraApi {
   /** Popular tracks for a genre or tag (SoundCloud). */
   tagTracks(tag: string): Promise<Track[]>;
   clientId(refresh?: boolean): Promise<string>;
+  artistDirectory(query: string, offset: number, opts?: ApiOptions): Promise<{ artists: (ArtistRef & { picture?: string })[]; more: boolean }>;
   artist(ref: ArtistRef): Promise<ArtistPage>;
   /** A playlist or album from a Yandex Music, YouTube or SoundCloud link, with its tracks. */
   importLink(url: string): Promise<Playlist>;

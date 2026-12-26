@@ -105,6 +105,7 @@ export class SoundCloud {
     title: t.title ?? '',
     artist: t.publisher_metadata?.artist || t.user?.username || '',
     artistId: t.user?.id ? String(t.user.id) : undefined,
+    artistPicture: artworkUrl(t.user?.avatar_url, 't300x300'),
     artwork: artworkUrl(t.artwork_url || t.user?.avatar_url, 't300x300'),
     artworkLarge: artworkUrl(t.artwork_url || t.user?.avatar_url, 't500x500'),
     duration: Math.round((t.full_duration || t.duration || 0) / 1000),
@@ -298,6 +299,20 @@ export class SoundCloud {
     const n = name.toLowerCase();
     const hit = (r.collection ?? []).find((u: any) => u.username?.toLowerCase() === n) ?? r.collection?.[0];
     return hit ? String(hit.id) : null;
+  }
+
+  /** Paginated SoundCloud artist/creator search with avatars. */
+  async searchUsers(q: string, offset = 0, limit = 24): Promise<{ artists: { id: string; name: string; picture?: string; source: 'soundcloud' }[]; more: boolean }> {
+    const r = await this.get('/search/users', { q, limit, offset });
+    const artists = (r.collection ?? [])
+      .filter((u: any) => u?.id && u?.username)
+      .map((u: any) => ({
+        id: String(u.id),
+        name: String(u.username),
+        picture: artworkUrl(u.avatar_url, 't300x300'),
+        source: 'soundcloud' as const,
+      }));
+    return { artists, more: Boolean(r.next_href) && artists.length > 0 };
   }
 
   async track(id: string): Promise<Track> {

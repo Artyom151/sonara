@@ -1,13 +1,15 @@
+import { useId } from 'react';
+
 /** Generated flowing-ribbon artwork for mix cards (like the concept's red / blue waves). */
 const PALETTES = [
-  ['#ff2d55', '#c8102e', '#ff6b81'],
-  ['#2f6bff', '#0b1f8f', '#ff6fb5'],
-  ['#ff9f0a', '#d14900', '#ffd60a'],
-  ['#30d158', '#007a4d', '#a6f4c5'],
-  ['#bf5af2', '#5e17a8', '#ff8ad8'],
-  ['#64d2ff', '#0a5ea8', '#e0f7ff'],
-  ['#ff375f', '#5b0ea8', '#ff9f0a'],
-  ['#ffd60a', '#ff6b00', '#fff3b0'],
+  ['#4a4b50', '#1a1b1e', '#77787d'],
+  ['#56575c', '#222327', '#8a8b90'],
+  ['#3d3e43', '#141518', '#696a6f'],
+  ['#606167', '#28292d', '#96979c'],
+  ['#44454a', '#1c1d20', '#7c7d82'],
+  ['#505156', '#202124', '#88898e'],
+  ['#37383c', '#111214', '#626367'],
+  ['#686970', '#2c2d31', '#a0a1a6'],
 ];
 
 export const coverPalette = (i: number) => PALETTES[((i % PALETTES.length) + PALETTES.length) % PALETTES.length];
@@ -20,7 +22,7 @@ export const hashIndex = (s: string) => {
 
 export function MixCover({ index, className }: { index: number; className?: string }) {
   const [a, b, c] = coverPalette(index);
-  const id = `mx${index}`;
+  const id = `mx-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   return (
     <svg className={className} viewBox="0 0 220 92" preserveAspectRatio="xMidYMid slice" aria-hidden>
       <defs>

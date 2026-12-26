@@ -5,11 +5,23 @@ export type Lang = 'auto' | 'en' | 'ru';
 export type ThemeMode = 'system' | 'dark' | 'light';
 export type RailSide = 'left' | 'right';
 
+export const UI_SCALE_MIN = 0.8;
+export const UI_SCALE_MAX = 1.3;
+export const UI_SCALE_STEP = 0.05;
+export function clampUiScale(value: number): number {
+  if (!Number.isFinite(value)) return 1;
+  const clamped = Math.min(UI_SCALE_MAX, Math.max(UI_SCALE_MIN, value));
+  return Number((Math.round(clamped / UI_SCALE_STEP) * UI_SCALE_STEP).toFixed(2));
+}
+
 export interface Settings {
   lang: Lang;
   theme: ThemeMode;
+  uiScale: number;
   reduceMotion: boolean;
-   showSplash: boolean;
+  showSplash: boolean;
+  /** Festive winter snowfall & frost accents (enabled by default). */
+  newYearMode: boolean;
   sources: { soundcloud: boolean; youtube: boolean; deezer?: boolean; yandex?: boolean };
   youtubeApiKey: string;
   /** Yandex Music OAuth token, entered in Settings (kept on this device only). */
@@ -52,8 +64,10 @@ export const useSettings = create<Settings>()(
     (set) => ({
       lang: 'auto',
       theme: 'system',
+      uiScale: 1,
       reduceMotion: false,
-       showSplash: true,
+      showSplash: true,
+      newYearMode: true,
       sources: { soundcloud: true, youtube: true, deezer: true, yandex: true },
       youtubeApiKey: '',
       yandexToken: '',

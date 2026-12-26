@@ -30,7 +30,7 @@ export function ArtistScreen({ r }: { r: Extract<Route, { name: 'artist' }> }) {
   };
 
   return (
-    <div className="screen">
+    <div className="screen artist-screen">
       <NavBar title={name} />
       <header className="artist-hero">
         <div className="artist-backdrop" aria-hidden>
@@ -73,7 +73,9 @@ export function ArtistScreen({ r }: { r: Extract<Route, { name: 'artist' }> }) {
               </button>
             )}
           </div>
-          <TrackList tracks={all ? top : top.slice(0, 5)} context={{ title: name, id: `artist:${data?.key}` }} numbered meta="plays" />
+          <div className="picks-grid">
+            <TrackList tracks={all ? top : top.slice(0, 5)} context={{ title: name, id: `artist:${data?.key}` }} numbered meta="plays" />
+          </div>
         </section>
       )}
 
