@@ -11,7 +11,7 @@ import { Avatar } from '../components/Avatar';
 import { useLang, useT } from '../i18n';
 import { IconChevronRight, IconGear, IconPlay, IconShare } from '../icons';
 import { toast } from '../components/Toast';
-import { DeveloperBadge, isDeveloper } from '../components/DeveloperBadge';
+import { UserTags } from '../components/TagBadge';
 import { NavBar } from './Detail';
 
 export function Profile() {
@@ -64,7 +64,7 @@ export function Profile() {
         </div> : <Avatar name={t('listener')} size={112} />}
         <h1 className="dev-name">
           <span>{user?.displayName || t('listener')}</span>
-          {isDeveloper(user) && <DeveloperBadge size={24} />}
+          <UserTags user={user} size={24} />
         </h1>
         {user && <p className="profile-handle">@{user.username}</p>}
         {user?.bio && <p className="profile-bio">{user.bio}</p>}

@@ -5,6 +5,13 @@ Russian version: [CHANGELOG_ru.md](CHANGELOG_ru.md).
 
 ## [Unreleased]
 
+### Fixed
+- **Critical desktop playback speed issue (distortion, crackling and stuttering)**:
+  - Windows (WebView2/Chromium) and macOS (WKWebView) now use native `<audio>` rate/pitch scaling (`preservesPitch = false`, `webkitPreservesPitch = false`) just like Android and iOS — eliminating full-track re-decoding, HLS concatenation artifacts and coarse buffer resampling.
+  - On Linux (WebKitGTK), the fallback Web Audio engine (`src/player/rateEngine.ts`) no longer tears down and restarts `AudioBufferSourceNode` on every `0.05` step: rate ramps smoothly in place (`playbackRate.setTargetAtTime`) with an integrated clock, micro-fades prevent clicks on start (`10 ms`) and pause/seek/stop (`8 ms`), and volume ramps smoothly (`setTargetAtTime`).
+  - Prevented repeated buffer restarts while dragging the speed dial during decode (`bufferingKey`), and ensured `speedBuffer()` follows fallback sources (`alternates` / `streamOnly`).
+  - Added unit tests in `tests/rate-engine.test.ts` covering in-place rate ramping, continuous position tracking, micro-fades and smooth volume changes.
+
 ## [2.1.2] - 2026-12-26
 
 ### Added

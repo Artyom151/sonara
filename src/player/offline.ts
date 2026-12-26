@@ -40,11 +40,27 @@ const db = () =>
 const tx = async <T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> => {
   const d = await db();
   return new Promise((resolve, reject) => {
-    const req = fn(d.transaction(store, mode).objectStore(store));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    const transaction = d.transaction(store, mode);
+    const request = fn(transaction.objectStore(store));
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(transaction.error ?? new Error('Offline transaction aborted'));
   });
 };
+
+async function writeDownload(write: (files: IDBObjectStore, meta: IDBObjectStore) => void) {
+  const d = await db();
+  return new Promise<void>((resolve, reject) => {
+    const transaction = d.transaction([FILES, META], 'readwrite');
+    transaction.oncomplete = () => resolve();
+    transaction.onabort = () => reject(transaction.error ?? new Error('Offline transaction aborted'));
+    try {
+      write(transaction.objectStore(FILES), transaction.objectStore(META));
+    } catch (error) {
+      transaction.abort();
+      reject(error);
+    }
+  });
+}
 
 interface Job {
   track: Track;
@@ -145,11 +161,20 @@ async function fetchArt(url?: string): Promise<Blob | undefined> {
   }
 }
 
-async function downloadOne(track: Track) {
-  const setProgress = (p: number) => useOffline.setState((s) => ({ queue: s.queue.map((j) => (j.track.key === track.key ? { ...j, progress: p } : j)) }));
+let downloadGeneration = 0;
+
+async function downloadOne(track: Track, generation: number) {
+  const active = () => generation === downloadGeneration;
+  const setProgress = (progress: number) => {
+    if (active()) useOffline.setState((state) => ({
+      queue: state.queue.map((job) => job.track.key === track.key ? { ...job, progress } : job),
+    }));
+  };
   const info = await api.stream(track);
+  if (!active()) return;
   console.info(`[offline] ${track.source} ${info.kind} mime ${info.mime ?? 'none'} for ${track.title}`);
-  const parts = await fetchStreamParts(info, setProgress);
+  const parts = await fetchStreamParts(info, setProgress, active);
+  if (!active()) return;
   let stored: { audio: Blob } | { hls: StoredHls };
   let size: number;
   // A 30-second preview is not worth keeping as "offline".
@@ -171,8 +196,12 @@ async function downloadOne(track: Track) {
   console.info(`[offline] saved ${track.title}: ${size} bytes, ${parts.kind === 'hls' ? `hls ${parts.segs.length} pieces` : parts.blob.type || 'no type'}`);
   const art = await fetchArt(track.artworkLarge ?? track.artwork);
   const entry: OfflineEntry = { track: { ...track, sc: undefined }, size: size + (art?.size ?? 0), at: Date.now() };
-  await tx(FILES, 'readwrite', (s) => s.put({ ...stored, art }, track.key));
-  await tx(META, 'readwrite', (s) => s.put(entry, track.key));
+  await writeDownload((files, meta) => {
+    if (generation !== downloadGeneration) return;
+    files.put({ ...stored, art }, track.key);
+    meta.put(entry, track.key);
+  });
+  if (generation !== downloadGeneration) return;
   useOffline.setState((s) => ({ items: { ...s.items, [track.key]: entry } }));
 }
 
@@ -184,13 +213,15 @@ async function pump() {
     for (;;) {
       const job = useOffline.getState().queue[0];
       if (!job) break;
+      const generation = downloadGeneration;
       try {
-        await downloadOne(job.track);
+        await downloadOne(job.track, generation);
       } catch (e) {
         console.warn(`[offline] download failed: ${job.track.title} (${job.track.source ?? '?'}, ${job.track.key})`, e);
+        if (generation !== downloadGeneration) continue;
         useOffline.setState((s) => ({ failed: [...s.failed, job.track.key] }));
       }
-      useOffline.setState((s) => ({ queue: s.queue.slice(1) }));
+      if (generation === downloadGeneration) useOffline.setState((s) => ({ queue: s.queue.slice(1) }));
     }
   } finally {
     running = false;
@@ -201,7 +232,12 @@ async function pump() {
 export function download(tracks: Track[]): number {
   const st = useOffline.getState();
   const queued = new Set(st.queue.map((j) => j.track.key));
-  const add = tracks.filter((t) => !st.items[t.key] && !queued.has(t.key));
+  const add: Track[] = [];
+  for (const track of tracks) {
+    if (st.items[track.key] || queued.has(track.key)) continue;
+    queued.add(track.key);
+    add.push(track);
+  }
   if (!add.length) return 0;
   useOffline.setState((s) => ({ queue: [...s.queue, ...add.map((track) => ({ track, progress: 0 }))], failed: s.failed.filter((k) => !add.some((t) => t.key === k)) }));
   void pump();
@@ -209,8 +245,10 @@ export function download(tracks: Track[]): number {
 }
 
 export async function removeDownload(key: string) {
-  await tx(FILES, 'readwrite', (s) => s.delete(key)).catch(() => {});
-  await tx(META, 'readwrite', (s) => s.delete(key)).catch(() => {});
+  await writeDownload((files, meta) => {
+    files.delete(key);
+    meta.delete(key);
+  });
   const u = artUrls.get(key);
   if (u) URL.revokeObjectURL(u), artUrls.delete(key);
   useOffline.setState((s) => {
@@ -222,9 +260,12 @@ export async function removeDownload(key: string) {
 
 /** Delete every download (files, covers, list). */
 export async function clearDownloads() {
-  cancelDownloads();
-  await tx(FILES, 'readwrite', (s) => s.clear()).catch(() => {});
-  await tx(META, 'readwrite', (s) => s.clear()).catch(() => {});
+  downloadGeneration++;
+  useOffline.setState({ queue: [] });
+  await writeDownload((files, meta) => {
+    files.clear();
+    meta.clear();
+  });
   for (const u of artUrls.values()) URL.revokeObjectURL(u);
   artUrls.clear();
   useOffline.setState({ items: {}, failed: [] });

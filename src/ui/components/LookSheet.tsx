@@ -7,7 +7,7 @@ import { clearBannerVideo, saveBannerVideo } from '../../store/bannerVideo';
 import { useLang, useT } from '../i18n';
 import { IconCamera, IconCheck, IconClose, IconPlay } from '../icons';
 import { Avatar } from './Avatar';
-import { DeveloperBadge, isDeveloper } from './DeveloperBadge';
+import { UserTags } from './TagBadge';
 import { Banner, BannerEditor, useBannerVideo } from './BannerMedia';
 import { Sheet } from './controls';
 import { toast } from './Toast';
@@ -70,7 +70,7 @@ export function LookSheet({ onClose }: { onClose: () => void }) {
             <div>
               <strong className="dev-name">
                 <span>{profile?.displayName || t('listener')}</span>
-                {isDeveloper(profile) && <DeveloperBadge size={15} />}
+                <UserTags user={profile} size={15} />
               </strong>
               {profile && <small>@{profile.username}</small>}
             </div>

@@ -43,6 +43,7 @@ export function Search() {
     setLoading(!!query);
     if (!query) return;
     let active = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
         const videoList = query.match(YT_PLAYLIST);
@@ -50,7 +51,7 @@ export function Search() {
           const p = videoList ? await api.playlist('youtube', videoList[1]) : await api.importLink(query);
           if (active) setResult({ tracks: [], playlists: [p] });
         } else {
-          const response = await api.search(query, source);
+          const response = await api.search(query, source, { signal: controller.signal });
           if (response.catalogError) throw new Error(response.catalogError);
           if (active) setResult(response);
         }
@@ -60,7 +61,7 @@ export function Search() {
         if (active) setLoading(false);
       }
     }, 350);
-    return () => { active = false; window.clearTimeout(timer); };
+    return () => { active = false; controller.abort(); window.clearTimeout(timer); };
   }, [query, source, attempt, ru]);
 
   const commit = () => { if (query) useLibrary.getState().pushSearch(query); };

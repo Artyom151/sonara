@@ -224,23 +224,25 @@ export function pull(): Promise<void> {
 }
 
 async function doPull() {
+  const generation = session;
   const id = uid;
   if (!id) return;
   // A failed local write must reach the server before an older remote section is applied.
   while (Object.keys(pending).length) {
     if (!(await sendPending())) return;
-    if (uid !== id) return;
+    if (session !== generation) return;
   }
-  if (uid !== id) return;
+  if (session !== generation) return;
   useCloud.setState({ status: 'syncing' });
   let row: SyncRow | null;
   try {
     row = await provider().sync.load(id);
   } catch (e) {
+    if (session !== generation) return;
     useCloud.setState({ status: (e as Error).message === 'sync_not_setup' ? 'not_setup' : 'error' });
     return;
   }
-  if (uid !== id) return;
+  if (session !== generation) return;
   const out: SyncRow = {};
   const joining = !meta.joined;
 
@@ -285,15 +287,19 @@ async function doPull() {
   // Likes: another device changed them.
   const likesAt = row?.likes_at ?? 0;
   if (likesAt > meta.likesAt) {
-    meta.likesAt = likesAt;
-    if (!joining) {
+    if (joining) meta.likesAt = likesAt;
+    else {
       try {
-        reconcileLikes(await provider().likes.list(id));
+        const likes = await provider().likes.list(id);
+        if (session !== generation) return;
+        reconcileLikes(likes);
+        meta.likesAt = likesAt;
       } catch {
         /* next pull */
       }
     }
   }
+  if (session !== generation) return;
   flushPendingLikes();
 
   const np = (row?.now_playing as NowPlaying | null) ?? null;
@@ -301,7 +307,7 @@ async function doPull() {
 
   meta.joined = true;
   saveMeta();
-  if (uid !== id) return;
+  if (session !== generation) return;
   if (Object.keys(out).length) await push(out);
   else useCloud.setState({ status: 'ok', lastSync: Date.now() });
 }
@@ -443,7 +449,7 @@ export function resumeHere(np: NowPlaying) {
     p.patch({ playing: true });
     return;
   }
-  p.patch({ queue: np.queue, baseQueue: np.queue, index: np.index, context: np.context ?? p.context, shuffle: false, position: np.position, playing: false, error: null });
+  p.patch({ queue: np.queue, baseQueue: np.queue, index: np.index, context: np.context ?? p.context, shuffle: false, position: np.position, playing: false, error: null, restart: p.restart + 1 });
   usePlayer.getState().patch({ playing: true });
 }
 

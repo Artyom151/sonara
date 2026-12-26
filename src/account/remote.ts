@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import type { Track } from '../core/types';
-import type { AccountProvider, Comment, Liker, Profile, SyncRow } from './types';
+import type { AccountProvider, Comment, Liker, Profile, ProfileTag, SyncRow } from './types';
+import { normalizeTags } from './tags';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
@@ -14,7 +15,27 @@ interface ProfileRow {
   username: string;
   display_name: string;
   avatar: string;
+  created_at?: string;
+  profile_tags?: { tags?: unknown }[];
 }
+
+const BRIEF_FIELDS = 'id, username, display_name, avatar';
+const TAGS_EMBED = 'profile_tags!profile_tags_user_id_fkey(tags(slug, title_ru, title_en, icon, color))';
+const FULL_PROFILE_FIELDS = `${BRIEF_FIELDS}, created_at, ${TAGS_EMBED}`;
+const FULL_BRIEF_FIELDS = `${BRIEF_FIELDS}, ${TAGS_EMBED}`;
+
+const missingTags = (error: { code?: string; message?: string } | null) =>
+  !!error && error.code !== 'PGRST201' && (
+    error.code === 'PGRST200' || error.code === 'PGRST205' || error.code === '42703' ||
+    /profile_tags|relationship|schema cache/i.test(error.message ?? '')
+  );
+
+const rowTags = (row: unknown): ProfileTag[] | undefined => {
+  if (!row || typeof row !== 'object' || !('profile_tags' in row)) return undefined;
+  const raw = (row as { profile_tags?: unknown }).profile_tags;
+  const links = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return normalizeTags(links.map((link) => (link as { tags?: unknown })?.tags).filter(Boolean));
+};
 
 /** Small, stream-free copy of a track for the synced library. */
 export const snapshot = (t: Track): Track => ({
@@ -31,13 +52,18 @@ export const snapshot = (t: Track): Track => ({
   url: t.url,
 });
 
-const toProfile = (r: ProfileRow, email?: string): Profile => ({
-  id: r.id,
-  username: r.username,
-  displayName: r.display_name || r.username,
-  avatar: r.avatar || 'preset:0',
-  email,
-});
+const toProfile = (r: ProfileRow, email?: string): Profile => {
+  const tags = rowTags(r);
+  return {
+    id: r.id,
+    username: r.username,
+    displayName: r.display_name || r.username,
+    avatar: r.avatar || 'preset:0',
+    email,
+    ...(r.created_at ? { createdAt: r.created_at } : {}),
+    ...(tags !== undefined ? { tags } : {}),
+  };
+};
 
 /** Works before the SQL migration has been run: falls back to the sign-up metadata. */
 const userBio = (user?: User | null) => {
@@ -48,13 +74,17 @@ const userBio = (user?: User | null) => {
 function fromUser(u: User): Profile {
   const m = u.user_metadata ?? {};
   const username = (m.username as string) || (u.email ?? 'user').split('@')[0];
-  return { id: u.id, username, displayName: (m.display_name as string) || username, avatar: (m.avatar as string) || 'preset:0', email: u.email, bio: userBio(u) };
+  return { id: u.id, username, displayName: (m.display_name as string) || username, avatar: (m.avatar as string) || 'preset:0', email: u.email, bio: userBio(u), createdAt: u.created_at };
 }
 
 async function loadProfile(sb: SupabaseClient, u: User): Promise<Profile> {
-  const { data, error } = await sb.from('profiles').select('id, username, display_name, avatar').eq('id', u.id).maybeSingle();
-  if (error || !data) return fromUser(u);
-  return { ...toProfile(data as ProfileRow, u.email), bio: userBio(u) };
+  let res = await sb.from('profiles').select(FULL_PROFILE_FIELDS).eq('id', u.id).maybeSingle();
+  if (res.error && missingTags(res.error)) {
+    res = await sb.from('profiles').select(BRIEF_FIELDS).eq('id', u.id).maybeSingle();
+  }
+  const { data, error } = res;
+  const profile = error || !data ? fromUser(u) : toProfile(data as ProfileRow, u.email);
+  return { ...profile, bio: userBio(u), tagAdmin: u.app_metadata?.sonara_tag_admin === true };
 }
 
 const authError = (e: { message?: string; code?: string } | null) => {
@@ -131,7 +161,8 @@ export function remoteProvider(sb: SupabaseClient): AccountProvider {
       });
       if (authError && patch.bio !== undefined) throw new Error(authError.message);
       const user = auth.user ?? (await sb.auth.getUser()).data.user;
-      return { ...toProfile(data as ProfileRow, user?.email), bio: userBio(user) };
+      const loaded = user ? await loadProfile(sb, user) : null;
+      return loaded ?? { ...toProfile(data as ProfileRow, user?.email), bio: userBio(user) };
     },
 
     async usernameAvailable(username, selfId) {
@@ -167,17 +198,23 @@ export function remoteProvider(sb: SupabaseClient): AccountProvider {
         return (data ?? []).map((r: any) => r.track as Track).filter((t) => t?.key);
       },
       async likedBy(trackKey) {
-        const { data, count, error } = await sb
+        const load = (fields: string) => sb
           .from('likes')
-          .select('created_at, user:profiles(id, username, display_name, avatar)', { count: 'exact' })
+          .select(`created_at, user:profiles(${fields})`, { count: 'exact' })
           .eq('track_key', trackKey)
           .order('created_at', { ascending: false })
           .limit(3);
+        let res = await load(FULL_BRIEF_FIELDS);
+        if (res.error && missingTags(res.error)) res = await load(BRIEF_FIELDS);
+        const { data, count, error } = res;
         if (error) return { users: [], count: 0 };
         const users: Liker[] = (data ?? [])
           .map((r: any) => r.user)
           .filter(Boolean)
-          .map((u: any) => ({ id: u.id, username: u.username, displayName: u.display_name || u.username, avatar: u.avatar }));
+          .map((u: any) => {
+            const tags = rowTags(u);
+            return { id: u.id, username: u.username, displayName: u.display_name || u.username, avatar: u.avatar, ...(tags !== undefined ? { tags } : {}) };
+          });
         return { users, count: count ?? users.length };
       },
     },
@@ -205,15 +242,19 @@ export function remoteProvider(sb: SupabaseClient): AccountProvider {
 
     comments: {
       async list(trackKey) {
-        const { data, error } = await sb
+        const load = (authorFields: string) => sb
           .from('comments')
-          .select('id, track_key, body, position, created_at, parent_id, author:profiles(id, username, display_name, avatar)')
+          .select(`id, track_key, body, position, created_at, parent_id, author:profiles(${authorFields})`)
           .eq('track_key', trackKey)
           .order('created_at', { ascending: false })
           .limit(200);
+        let res = await load(FULL_BRIEF_FIELDS);
+        if (res.error && missingTags(res.error)) res = await load(BRIEF_FIELDS);
+        const { data, error } = res;
         if (error) throw new Error(error.code === 'PGRST205' ? 'comments_not_setup' : error.message);
-        return (data ?? []).map(
-          (r: any): Comment => ({
+        return (data ?? []).map((r: any): Comment => {
+          const tags = rowTags(r.author);
+          return {
             id: r.id,
             trackKey: r.track_key,
             body: r.body,
@@ -221,10 +262,10 @@ export function remoteProvider(sb: SupabaseClient): AccountProvider {
             createdAt: r.created_at,
             parentId: r.parent_id ?? null,
             author: r.author
-              ? { id: r.author.id, username: r.author.username, displayName: r.author.display_name || r.author.username, avatar: r.author.avatar }
+              ? { id: r.author.id, username: r.author.username, displayName: r.author.display_name || r.author.username, avatar: r.author.avatar, ...(tags !== undefined ? { tags } : {}) }
               : { id: '', username: 'user', displayName: 'User', avatar: 'preset:0' },
-          }),
-        );
+          };
+        });
       },
       async post(author, trackKey, body, position, parentId = null) {
         const { data, error } = await sb
@@ -240,7 +281,7 @@ export function remoteProvider(sb: SupabaseClient): AccountProvider {
           position,
           createdAt: data.created_at,
           parentId,
-          author: { id: author.id, username: author.username, displayName: author.displayName, avatar: author.avatar },
+          author: { id: author.id, username: author.username, displayName: author.displayName, avatar: author.avatar, ...(author.tags ? { tags: author.tags } : {}) },
         };
       },
       async remove(id) {

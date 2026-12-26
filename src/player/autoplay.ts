@@ -16,18 +16,18 @@ import { strongTasteMatch, dedupeKey, features, makeCtx, mix, pick, type Profile
  */
 const WAVE_ID = 'wave';
 const BATCH = 12;
-/** Last-track keys already extended (or being extended): one continuation per track. */
-const done = new Set<string>();
-let busy: Promise<number> | null = null;
+const pending = new WeakMap<Track[], Promise<number>>();
+let prefetch: { queue: Track[]; index: number } | undefined;
 
 /** Add similar tracks to the end of the queue. Resolves with how many were added. */
 export function continueQueue(): Promise<number> {
-  if (busy) return busy;
-  busy = (async () => {
-    const st = usePlayer.getState();
+  const st = usePlayer.getState();
+  const cur = st.queue[st.index];
+  if (!cur) return Promise.resolve(0);
+  const existing = pending.get(st.queue);
+  if (existing) return existing;
+  const task = (async () => {
     const lib = useLibrary.getState();
-    const cur = st.queue[st.index];
-    if (!cur) return 0;
     // Anchors: what just played, newest first, one per artist.
     const played = st.queue.slice(Math.max(0, st.index - 6), st.index + 1).reverse();
     const anchors: Track[] = [];
@@ -46,7 +46,7 @@ export function continueQueue(): Promise<number> {
 
     const candidates = await collect(anchors, profile);
     const current = usePlayer.getState();
-    if (current.context !== st.context || current.queue[current.index]?.key !== cur.key) return 0;
+    if (current.queue !== st.queue || current.index !== st.index || !wantsContinuation()) return 0;
     const queueKeys = new Set(current.queue.map((track) => track.key));
     const dislikes = new Set(useLibrary.getState().dislikes);
     const sources = useSettings.getState().sources;
@@ -62,8 +62,9 @@ export function continueQueue(): Promise<number> {
     return chosen.length;
   })()
     .catch(() => 0)
-    .finally(() => (busy = null));
-  return busy;
+    .finally(() => pending.delete(st.queue));
+  pending.set(st.queue, task);
+  return task;
 }
 
 const enabled = () => useSettings.getState().autoplay;
@@ -71,14 +72,13 @@ const enabled = () => useSettings.getState().autoplay;
 /** True when a continuation should happen at the end of this queue. */
 export function wantsContinuation() {
   const st = usePlayer.getState();
-  return enabled() && st.queue.length > 0 && st.repeat === 'off' && st.context.id !== WAVE_ID;
+  return enabled() && st.queue.length > 0 && st.repeat === 'off' && st.context.id !== WAVE_ID && st.context.id !== 'together';
 }
 
 // Start early: as soon as the last track of the queue is the current one.
 usePlayer.subscribe((s) => {
   const cur = s.queue[s.index];
-  if (!cur || s.index + 1 < s.queue.length || !s.playing || !wantsContinuation() || done.has(cur.key)) return;
-  done.add(cur.key);
-  if (done.size > 200) done.clear();
+  if (!cur || s.index + 1 < s.queue.length || !s.playing || !wantsContinuation() || (prefetch?.queue === s.queue && prefetch.index === s.index)) return;
+  prefetch = { queue: s.queue, index: s.index };
   void continueQueue();
 });

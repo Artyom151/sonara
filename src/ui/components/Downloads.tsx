@@ -102,7 +102,7 @@ export function DownloadsScreen() {
               message: `${tracks.length} ${t('tracks')} · ${(size / 1024 / 1024).toFixed(0)} MB`,
               action: t('delete'),
               destructive: true,
-              onConfirm: () => void clearDownloads(),
+              onConfirm: () => void clearDownloads().catch(() => toast(t('loadingError'))),
             })
           }
         >

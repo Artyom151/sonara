@@ -79,13 +79,17 @@ function hostLoop(ch: RealtimeChannel) {
 
 /** Guest: apply the host's state. A different track replaces the queue; the position is corrected when it drifts. */
 function apply(m: StateMsg) {
-  if (!m.track) return;
-  const s = usePlayer.getState();
-  if (s.queue[s.index]?.key !== m.track.key) {
-    s.playQueue([m.track], 0, { title: 'Listen together' });
+  if (!m.track) {
+    usePlayer.getState().patch({ playing: false });
     return;
   }
-  const target = m.position + (m.playing ? (Date.now() - m.sentAt) / 1000 : 0);
+  const s = usePlayer.getState();
+  const target = Math.max(0, m.position + (m.playing ? (Date.now() - m.sentAt) / 1000 : 0));
+  if (!Number.isFinite(target)) return;
+  if (s.queue[s.index]?.key !== m.track.key) {
+    s.playQueue([m.track], 0, { id: 'together', title: 'Listen together' }, { playing: m.playing, position: target });
+    return;
+  }
   if (Math.abs(s.position - target) > 1.5) seek(target);
   if (s.playing !== m.playing) s.patch({ playing: m.playing });
 }

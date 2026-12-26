@@ -99,6 +99,7 @@ export interface Liker {
 }
 
 export interface ApiOptions {
+  signal?: AbortSignal;
   youtubeApiKey?: string;
   region?: string;
   sources?: { soundcloud: boolean; youtube: boolean; deezer?: boolean; yandex?: boolean };

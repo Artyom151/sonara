@@ -1,3 +1,4 @@
+import icon2026 from '../../../assets/2026.png?no-inline';
 import { useSettings } from '../../store/settings';
 
 const FLAKES = Array.from({ length: 28 }, (_, i) => {
@@ -26,10 +27,16 @@ const BULBS = Array.from({ length: BULB_COUNT }, (_, i) => {
 
 export function SnowflakeGlyph({ size = 16 }: { size?: number }) {
   return (
-    <svg className="ny-glyph" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
-      <path d="M12 2v20M4.5 6.5l15 11M19.5 6.5l-15 11" />
-      <path d="M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5" />
-    </svg>
+    <span
+      className="ny-glyph"
+      style={{
+        width: size,
+        height: size,
+        WebkitMaskImage: `url(${JSON.stringify(icon2026)})`,
+        maskImage: `url(${JSON.stringify(icon2026)})`,
+      }}
+      aria-hidden="true"
+    />
   );
 }
 

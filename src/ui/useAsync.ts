@@ -13,32 +13,40 @@ export function useAsync<T>(key: string | null, fn: () => Promise<T>) {
     data: hit?.value,
     loading: !!key && !hit,
   });
+  const generation = useRef(0);
   const fnRef = useRef(fn);
   fnRef.current = fn;
 
   const run = useCallback(
     (force = false) => {
-      if (!key) return;
+      const request = ++generation.current;
+      if (!key) {
+        setState({ loading: false });
+        return;
+      }
       const c = cache.get(key) as { at: number; value: T } | undefined;
       if (c && !force) {
         setState({ data: c.value, loading: false });
         if (Date.now() - c.at < TTL) return;
       } else setState((s) => ({ data: force ? s.data : undefined, loading: true }));
-      let alive = true;
+
       fnRef
         .current()
         .then((value) => {
+          if (request !== generation.current) return;
           cache.set(key, { at: Date.now(), value });
-          if (alive) setState({ data: value, loading: false });
+          setState({ data: value, loading: false });
         })
-        .catch((error) => alive && setState((s) => ({ data: s.data, error, loading: false })));
-      return () => {
-        alive = false;
-      };
+        .catch((error) => {
+          if (request === generation.current) setState((s) => ({ data: s.data, error, loading: false }));
+        });
     },
     [key],
   );
 
-  useEffect(() => run(), [run]);
+  useEffect(() => {
+    run();
+    return () => { ++generation.current; };
+  }, [run]);
   return { ...state, reload: () => run(true) };
 }

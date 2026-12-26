@@ -16,7 +16,7 @@ import { useLibrary } from '../../store/library';
 import { useUi } from '../../store/ui';
 import { useLang, useT } from '../i18n';
 import { Avatar } from '../components/Avatar';
-import { DeveloperBadge, isDeveloper } from '../components/DeveloperBadge';
+import { UserTags } from '../components/TagBadge';
 import { Notifications, Wordmark } from '../components/Navigation';
 import { IconChevronRight, IconDownload, IconGear, IconHeart, IconPerson, IconQueue, IconWaveform } from '../icons';
 import { NavBar } from './Detail';
@@ -51,7 +51,7 @@ export function Menu() {
       <span>
         <span className="dev-name">
           <span>{user?.displayName || t('listener')}</span>
-          {isDeveloper(user) && <DeveloperBadge size={18} />}
+          <UserTags user={user} size={18} />
         </span>
         <small>{t('profile')}</small>
       </span><IconChevronRight size={17}/>

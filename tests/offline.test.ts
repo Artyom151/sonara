@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 (globalThis as any).location ??= { href: 'http://localhost/' };
-const { looksLikeAudio } = await import('../src/player/fetchAudio');
+const { CHUNK, downloadRanged, looksLikeAudio } = await import('../src/player/fetchAudio');
 
 const blob = (bytes: number[] | string) => new Blob([typeof bytes === 'string' ? bytes : new Uint8Array(bytes)]);
 
@@ -16,4 +16,25 @@ test('downloads are kept only when they are real audio files', async () => {
   assert.equal(await looksLikeAudio(blob('<!DOCTYPE html><html>')), false);
   assert.equal(await looksLikeAudio(blob('{"error":"forbidden"}')), false);
   assert.equal(await looksLikeAudio(blob('��ID3')), false, 'bytes mangled by a text decoder');
+});
+
+test('ranged audio accepts contiguous slices and rejects a full response in a later range', async () => {
+  const url = 'https://example.test/fixture';
+  const first = () => new Response(new Uint8Array(CHUNK), {
+    status: 206,
+    headers: { 'Content-Range': `bytes 0-${CHUNK - 1}/${CHUNK + 4}` },
+  });
+  const result = await downloadRanged(url, async (_, options) => {
+    if (new Headers(options?.headers).get('Range')?.startsWith('bytes=0-')) return first();
+    return new Response(new Uint8Array(4), {
+      status: 206,
+      headers: { 'Content-Range': `bytes ${CHUNK}-${CHUNK + 3}/${CHUNK + 4}` },
+    });
+  });
+  assert.deepEqual(result.map((part) => part.byteLength), [CHUNK, 4]);
+
+  await assert.rejects(downloadRanged(url, async (_, options) => {
+    if (new Headers(options?.headers).get('Range')?.startsWith('bytes=0-')) return first();
+    return new Response(new Uint8Array(CHUNK + 4));
+  }), /Invalid HTTP 200 response/);
 });

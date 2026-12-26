@@ -27,7 +27,9 @@ test('playNext puts a track right after the current one, not at the end', () => 
   usePlayer.getState().playQueue([track('a'), track('b'), track('c')]);
   usePlayer.getState().playNext(track('x'));
   assert.deepEqual(ids(), ['a', 'x', 'b', 'c']);
-  assert.equal(usePlayer.getState().baseQueue.map((t) => t.id).join(''), 'abcx', 'the base queue grows too, for un-shuffling');
+  usePlayer.getState().toggleShuffle();
+  usePlayer.getState().toggleShuffle();
+  assert.deepEqual(ids(), ['a', 'x', 'b', 'c']);
 });
 
 test('addToQueue appends; on an empty queue it becomes the current track', () => {
@@ -156,6 +158,10 @@ test('jump switches the current track and resets the error', () => {
 
 test('the persisted state caps the queue at 200 entries', () => {
   const many = Array.from({ length: 250 }, (_, i) => track(`q${i}`));
-  usePlayer.getState().playQueue(many);
-  assert.equal(usePlayer.getState().queue.length, 250, 'the runtime queue is not capped');
+  usePlayer.getState().playQueue(many, 221);
+  const state = usePlayer.getState();
+  const snapshot = usePlayer.persist.getOptions().partialize!(state);
+  assert.equal(state.queue.length, 250, 'the runtime queue is not capped');
+  assert.ok(snapshot.queue.length <= 200);
+  assert.equal(snapshot.queue[snapshot.index]?.id, 'q221');
 });

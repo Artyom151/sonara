@@ -39,6 +39,7 @@ import { PlaylistCover } from './MixCover';
 import { LyricsView, useLyrics } from '../player/Lyrics';
 import { AuthSheet } from '../account/AuthSheet';
 import { EditProfileSheet } from '../account/EditProfileSheet';
+import { TagsAdminSheet } from '../account/TagsAdminSheet';
 import { CommentsPanel } from '../account/Comments';
 import { SourceMark } from './TrackRow';
 import { openExternal, shareTrack } from './actions';
@@ -113,7 +114,7 @@ function TrackMenu({ m }: { m: Extract<Modal, { type: 'track' }> }) {
     { label: t('addToQueue'), icon: <IconMusicList size={18} />, onSelect: () => (haptic('success'), usePlayer.getState().addToQueue([track]), toast(t('added'))) },
     { label: t('addToPlaylist'), icon: <IconPlus size={18} />, onSelect: () => setTimeout(() => open({ type: 'addToPlaylist', tracks: [track] })) },
     downloaded
-      ? { label: t('removeDownload'), icon: <IconDownload size={18} filled />, onSelect: () => (haptic('warning'), void removeDownload(track.key)) }
+      ? { label: t('removeDownload'), icon: <IconDownload size={18} filled />, onSelect: () => (haptic('warning'), void removeDownload(track.key).catch(() => toast(t('loadingError')))) }
       : { label: t('download'), icon: <IconDownload size={18} />, onSelect: () => (haptic('success'), download([track]), toast(t('downloadQueued'))) },
     { label: liked ? t('unlike') : t('like'), icon: <IconHeart size={18} filled={liked} />, onSelect: () => (haptic(liked ? 'unlike' : 'like'), useLibrary.getState().toggleLike(track)), separatorBefore: true },
     { label: t('dislike'), icon: <IconBan size={18} />, checked: disliked, onSelect: () => (haptic(disliked ? 'tap' : 'warning'), useLibrary.getState().toggleDislike(track)) },
@@ -471,6 +472,8 @@ export function Modals() {
             return <AuthSheet key={i} initialTab={m.tab} onClose={() => useUi.getState().close()} />;
           case 'editProfile':
             return <EditProfileSheet key={i} onClose={() => useUi.getState().close()} />;
+          case 'tagsAdmin':
+            return <TagsAdminSheet key={i} onClose={() => useUi.getState().close()} />;
           case 'look':
             return <LookSheet key={i} onClose={() => useUi.getState().close()} />;
           case 'together':

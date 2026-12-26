@@ -31,6 +31,7 @@ export type Modal =
   | { type: 'import' }
   | { type: 'auth'; tab?: 'signIn' | 'signUp' }
   | { type: 'editProfile' }
+  | { type: 'tagsAdmin' }
   | { type: 'look' }
   | { type: 'together' }
   | { type: 'support' }

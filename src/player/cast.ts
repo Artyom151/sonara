@@ -35,6 +35,8 @@ interface CastStore {
 export const useCast = create<CastStore>(() => ({ supported: isTauri || isAndroid, scanning: false, devices: [], connected: null, state: 'idle' }));
 
 export const isCasting = () => useCast.getState().connected !== null;
+let active = false;
+export const hasCastOutput = () => isCasting() && active;
 
 interface LoadArgs {
   url: string;
@@ -106,11 +108,7 @@ export async function connect(device?: CastDevice): Promise<boolean> {
     } else return false;
     useCast.setState({ connected: d, state: 'loading' });
     pushNotice({ kind: 'online', text: tr('Casting to', 'Трансляция на'), detail: d!.name });
-    // Move what is playing to the device.
-    const st = usePlayer.getState();
-    const t = st.queue[st.index];
     window.dispatchEvent(new Event('sonara-cast'));
-    if (t) await castTrack(t, st.position, st.playing);
     return true;
   } catch (e) {
     console.warn('[cast]', e);
@@ -121,6 +119,7 @@ export async function connect(device?: CastDevice): Promise<boolean> {
 
 export async function disconnect() {
   const was = useCast.getState().connected;
+  active = false;
   useCast.setState({ connected: null, state: 'idle' });
   try {
     if (android) await android.disconnect();
@@ -135,11 +134,15 @@ export async function disconnect() {
 }
 
 /** Resolve a stream the device can fetch and load it. Resolves false when the track cannot be cast. */
-export async function castTrack(track: Track, position = 0, autoplay = true): Promise<boolean> {
-  if (!isCasting()) return false;
+export async function castTrack(track: Track, current: () => boolean): Promise<boolean> {
+  const device = useCast.getState().connected;
+  if (!device) return false;
+  const valid = () => current() && useCast.getState().connected === device;
   try {
+    stopCastOutput();
     useCast.setState({ state: 'loading' });
     const s = await api.stream(track);
+    if (!valid()) return false;
     if (!/^https?:\/\//.test(s.url) || /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])/.test(s.url)) throw new Error('local url');
     const args: LoadArgs = {
       url: s.url,
@@ -148,13 +151,22 @@ export async function castTrack(track: Track, position = 0, autoplay = true): Pr
       artist: track.artist,
       artwork: track.artworkLarge ?? track.artwork,
       duration: track.duration || undefined,
-      position,
-      autoplay,
+      position: usePlayer.getState().position,
+      autoplay: usePlayer.getState().playing,
     };
     if (android) await android.load(args);
     else await invoke('cast_load', { args });
+    if (!valid()) return false;
+    active = true;
+    const { playing, position } = usePlayer.getState();
+    useCast.setState({ state: playing ? 'playing' : 'paused' });
+    usePlayer.getState().patch({ loading: false });
+    if (args.position !== position) castSeek(position);
+    if (args.autoplay !== playing) castSetPlaying(playing);
     return true;
   } catch (e) {
+    if (!valid()) return false;
+    active = false;
     console.warn('[cast] load', track.title, e);
     pushNotice({ kind: 'warn', text: tr('Cannot cast this track', 'Этот трек нельзя транслировать'), detail: track.title });
     useCast.setState({ state: 'idle' });
@@ -163,22 +175,28 @@ export async function castTrack(track: Track, position = 0, autoplay = true): Pr
 }
 
 export const castSetPlaying = (on: boolean) => {
-  if (!isCasting()) return;
+  if (!hasCastOutput()) return;
   const p = android ? android.play({ on }) : invoke('cast_play', { on });
   void p.catch(() => {});
 };
+export function stopCastOutput() {
+  castSetPlaying(false);
+  active = false;
+}
+
 export const castSeek = (position: number) => {
-  if (!isCasting()) return;
+  if (!hasCastOutput()) return;
   void (android ? android.seek({ position }) : invoke('cast_seek', { position })).catch(() => {});
 };
 export const castSetVolume = (volume: number) => {
-  if (!isCasting()) return;
+  if (!hasCastOutput()) return;
   void (android ? android.volume({ volume }) : invoke('cast_volume', { volume })).catch(() => {});
 };
 
 /* Receiver events */
 
 function onStatus(e: StatusEvent) {
+  if (!hasCastOutput()) return;
   const state = (e.state === 'playing' || e.state === 'paused' || e.state === 'buffering' ? e.state : 'idle') as CastState;
   useCast.setState({ state });
   const p = usePlayer.getState();
@@ -188,7 +206,7 @@ function onStatus(e: StatusEvent) {
   if (state === 'playing' && !p.playing) patch.playing = true;
   if (state === 'paused' && p.playing) patch.playing = false;
   if (Object.keys(patch).length) p.patch(patch);
-  if (state === 'idle' && e.idleReason === 'finished') p.next(true);
+  if (state === 'idle' && e.idleReason === 'finished') window.dispatchEvent(new Event('sonara-cast-finished'));
   if (state === 'idle' && e.idleReason === 'error') {
     pushNotice({ kind: 'warn', text: tr('The device cannot play this track', 'Устройство не может воспроизвести трек') });
     p.next(true);
@@ -197,6 +215,7 @@ function onStatus(e: StatusEvent) {
 
 function onClosed() {
   if (!isCasting()) return;
+  active = false;
   useCast.setState({ connected: null, state: 'idle' });
   pushNotice({ kind: 'offline', text: tr('Cast connection lost', 'Связь с устройством потеряна') });
   window.dispatchEvent(new Event('sonara-cast-end'));

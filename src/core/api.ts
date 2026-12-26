@@ -232,11 +232,8 @@ export function createCoreApi(
         useDz && (() => dz.searchAlbums(q)),
         useDz && (() => dz.searchArtists(q)),
       ] as const;
-      const run = <T>(request: false | (() => Promise<T[]>)) => {
-        if (!request) return Promise.resolve([]);
-        const result = request();
-        return source === 'all' ? withCatalogDeadline(result) : result;
-      };
+      const run = <T>(request: false | (() => Promise<T[]>)) =>
+        request ? withCatalogDeadline(request()) : Promise.resolve([]);
       const [st, sp, yv, yp, dt, dp, ymt, albums, artists] = await Promise.allSettled([
         run(requests[0]), run(requests[1]), run(requests[2]),
         run(requests[3]), run(requests[4]), run(requests[5]),

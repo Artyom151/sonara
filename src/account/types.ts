@@ -1,6 +1,17 @@
 import type { Track } from '../core/types';
 
+export interface ProfileTag {
+  slug: string;
+  titleRu: string;
+  titleEn: string;
+  /** Key of a bundled tag icon (see src/account/tags.ts). */
+  icon: string;
+  /** Hex colour used as the badge background. */
+  color: string;
+}
+
 export interface Profile {
+  tagAdmin?: boolean;
   id: string;
   username: string;
   displayName: string;
@@ -8,6 +19,9 @@ export interface Profile {
   avatar: string;
   email?: string;
   bio?: string;
+  createdAt?: string;
+  /** Undefined when the tags migration has not been applied yet. */
+  tags?: ProfileTag[];
 }
 
 export interface Comment {
@@ -19,10 +33,10 @@ export interface Comment {
   createdAt: string;
   /** The comment this one answers (replies are one level deep); null for a top-level comment. */
   parentId?: string | null;
-  author: Pick<Profile, 'id' | 'username' | 'displayName' | 'avatar'>;
+  author: Pick<Profile, 'id' | 'username' | 'displayName' | 'avatar' | 'tags'>;
 }
 
-export type Liker = Pick<Profile, 'id' | 'username' | 'displayName' | 'avatar'>;
+export type Liker = Pick<Profile, 'id' | 'username' | 'displayName' | 'avatar' | 'tags'>;
 
 export interface SignUpInput {
   email: string;

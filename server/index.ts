@@ -87,7 +87,7 @@ const app = new Hono();
 const allowedOrigins = new Set(
   ['http://localhost:5173', 'http://127.0.0.1:5173', ...(process.env.SONARA_ORIGINS ?? '').split(',').map((o) => o.trim())].filter(Boolean),
 );
-app.use('/api/*', cors({ origin: (origin) => (allowedOrigins.has(origin) ? origin : '') }));
+app.use('/api/*', cors({ origin: (origin) => (allowedOrigins.has(origin) ? origin : ''), exposeHeaders: ['Content-Range'] }));
 
 const opts = (c: Context): ApiOptions => ({
   youtubeApiKey: c.req.header('x-yt-key') || undefined,

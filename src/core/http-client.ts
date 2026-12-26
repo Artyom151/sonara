@@ -14,9 +14,9 @@ export function createHttpApi(base = '', getOptions: () => ApiOptions = () => ({
     }
     return h;
   };
-  const get = async <T>(path: string, params: Record<string, string> = {}): Promise<T> => {
+  const get = async <T>(path: string, params: Record<string, string> = {}, signal?: AbortSignal): Promise<T> => {
     const qs = new URLSearchParams(params).toString();
-    const r = await fetch(`${base}/api/${path}${qs ? `?${qs}` : ''}`, { headers: headers() });
+    const r = await fetch(`${base}/api/${path}${qs ? `?${qs}` : ''}`, { headers: headers(), signal });
     const j = await r.json();
     if (!r.ok || j?.error) throw new Error(j?.error ?? `HTTP ${r.status}`);
     return j;
@@ -27,7 +27,7 @@ export function createHttpApi(base = '', getOptions: () => ApiOptions = () => ({
     home: () => get('home'),
     genre: (urn) => get('genre', { urn }),
     playlist: (source: Source, id) => get('playlist', { source, id }),
-    search: (q, source) => get('search', { q, source }),
+    search: (q, source, options) => get('search', { q, source }, options?.signal),
     related: (track) => get('related', { track: t(track) }),
     tagTracks: (tag) => get('tag', { tag }),
     async stream(track) {

@@ -1,6 +1,7 @@
 import { blobToDataUrl } from './image';
 import type { Track } from '../core/types';
 import type { AccountProvider, Comment, Profile, SyncRow } from './types';
+import { DEFAULT_2026_TAG } from './tags';
 
 /**
  * Offline account: everything lives in this device's storage. Used when Supabase
@@ -70,7 +71,16 @@ export const mockProvider: AccountProvider = {
     if (Object.values(all).some((u) => u.profile.username === username)) throw new Error('username_taken');
     const id = crypto.randomUUID();
     const salt = crypto.randomUUID();
-    const profile: Profile = { id, username, displayName: displayName || username, avatar, email: key };
+    const createdAt = new Date().toISOString();
+    const profile: Profile = {
+      id,
+      username,
+      displayName: displayName || username,
+      avatar,
+      email: key,
+      createdAt,
+      tags: createdAt.startsWith('2026-') ? [DEFAULT_2026_TAG] : [],
+    };
     all[key] = { id, email: key, salt, hash: await sha256(salt + password), profile };
     write(USERS, all);
     write(SESSION, id);
@@ -162,7 +172,7 @@ export const mockProvider: AccountProvider = {
         position,
         parentId,
         createdAt: new Date().toISOString(),
-        author: { id: author.id, username: author.username, displayName: author.displayName, avatar: author.avatar },
+        author: { id: author.id, username: author.username, displayName: author.displayName, avatar: author.avatar, ...(author.tags ? { tags: author.tags } : {}) },
       };
       all[trackKey] = [c, ...(all[trackKey] ?? [])].slice(0, 500);
       write(COMMENTS, all);

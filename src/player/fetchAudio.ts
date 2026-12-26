@@ -34,15 +34,29 @@ export async function downloadRanged(
   const get = async (from: number, to: number) => {
     for (let attempt = 0; ; attempt++) {
       const r = await fetcher(url, { headers: { ...opts.headers, [BINARY_HINT]: '1', Range: `bytes=${from}-${to}` } });
-      if (r.ok) return { buf: await r.arrayBuffer(), total: Number(r.headers.get('content-range')?.split('/')[1]) || 0 };
-      if (attempt >= 2) throw new Error(`HTTP ${r.status} for bytes ${from}-${to} of ${url.slice(0, 160)}`);
+      if (r.status === 200 && from === 0) {
+        const buf = await r.arrayBuffer();
+        return { buf, total: buf.byteLength };
+      }
+      if (r.status === 206) {
+        const range = r.headers.get('content-range')?.match(/^bytes (\d+)-(\d+)\/(\d+|\*)$/i);
+        if (range && Number(range[1]) === from && Number(range[2]) <= to) {
+          const end = Number(range[2]);
+          const total = Number(range[3]) || 0;
+          const buf = await r.arrayBuffer();
+          if (buf.byteLength > 0 && buf.byteLength === end - from + 1 &&
+            (!total || end < total) && (from === 0 || end === to)) return { buf, total };
+        }
+      }
+      await r.body?.cancel().catch(() => {});
+      if (attempt >= 2) throw new Error(`Invalid HTTP ${r.status} response for bytes ${from}-${to}`);
     }
   };
   const fromUrl = Number(new URL(url, location.href).searchParams.get('clen')) || 0;
   const first = await get(0, CHUNK - 1);
-  const total = fromUrl || first.total || first.buf.byteLength;
+  const total = first.total || fromUrl || first.buf.byteLength;
   // Without the size, a long file would be saved as its first piece: say so instead of truncating silently.
-  if (!fromUrl && !first.total && first.buf.byteLength >= CHUNK) throw new Error(`file size unknown: no Content-Range in the reply to ${url.slice(0, 160)}`);
+  if (!fromUrl && !first.total) throw new Error('File size unknown: response has no total length');
   const parts: ArrayBuffer[] = [first.buf];
   if (first.buf.byteLength < total) {
     const ranges: [number, number][] = [];
@@ -53,7 +67,9 @@ export async function downloadRanged(
     const worker = async () => {
       while (next < ranges.length && alive()) {
         const i = next++;
-        out[i] = (await get(ranges[i][0], ranges[i][1])).buf;
+        const part = await get(ranges[i][0], ranges[i][1]);
+        if (part.total && part.total !== total) throw new Error('File size changed between ranges');
+        out[i] = part.buf;
         opts.onProgress?.(++done / ranges.length);
       }
     };
@@ -61,6 +77,7 @@ export async function downloadRanged(
     if (!alive()) throw new Error('superseded');
     parts.push(...out);
   }
+  if (!alive()) throw new Error('superseded');
   opts.onProgress?.(1);
   return parts;
 }
@@ -104,7 +121,7 @@ export async function looksLikeAudio(b: Blob): Promise<boolean> {
 
 
 /** HLS pieces kept apart: the init section (if any), the media segments and their durations. */
-async function hlsParts(url: string, fetcher: Fetcher, onProgress?: (p: number) => void) {
+async function hlsParts(url: string, fetcher: Fetcher, onProgress?: (p: number) => void, alive = () => true) {
   const playlist = await fetcher(url);
   if (!playlist.ok) throw new Error(`HTTP ${playlist.status}`);
   const text = await playlist.text();
@@ -118,6 +135,7 @@ async function hlsParts(url: string, fetcher: Fetcher, onProgress?: (p: number) 
   const init = initUri ? await hlsPiece(fetcher, abs(initUri)) : undefined;
   const out: ArrayBuffer[] = [];
   for (let i = 0; i < segs.length; i++) {
+    if (!alive()) throw new Error('superseded');
     out.push(await hlsPiece(fetcher, abs(segs[i])));
     onProgress?.((i + 1) / segs.length);
   }
@@ -130,7 +148,7 @@ export type StreamParts =
   | { kind: 'hls'; init?: ArrayBuffer; segs: ArrayBuffer[]; durations: number[]; mime: string };
 
 /** The pieces of a resolved stream, from any platform (used for offline downloads). */
-export async function fetchStreamParts(s: StreamInfo, onProgress?: (p: number) => void): Promise<StreamParts> {
+export async function fetchStreamParts(s: StreamInfo, onProgress?: (p: number) => void, alive?: () => boolean): Promise<StreamParts> {
   let url = s.url;
   // The hint header only means something to the native fetch: a browser would need a CORS preflight for it.
   let fetcher: Fetcher = (u, i) => {
@@ -148,8 +166,8 @@ export async function fetchStreamParts(s: StreamInfo, onProgress?: (p: number) =
     if (/\.googlevideo\.com\//.test(url)) headers = { 'User-Agent': YT_UA };
   }
   const mime = s.kind === 'hls' ? (s.mime?.split(';')[0] ?? 'audio/mpeg') : (s.mime?.split(';')[0] ?? audioMime(s.url));
-  if (s.kind === 'hls') return { kind: 'hls', ...(await hlsParts(url, fetcher, onProgress)), mime };
-  const parts = await downloadRanged(url, fetcher, { headers, onProgress });
+  if (s.kind === 'hls') return { kind: 'hls', ...(await hlsParts(url, fetcher, onProgress, alive)), mime };
+  const parts = await downloadRanged(url, fetcher, { headers, onProgress, alive });
   return { kind: 'file', blob: new Blob(parts, { type: mime }) };
 }
 

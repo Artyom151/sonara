@@ -18,7 +18,8 @@ import { IconChevronLeft, IconChevronRight, IconDiscord, IconMusic, IconQuote, I
 import { useAccount } from '../../account/store';
 import { pull, useCloud } from '../../account/cloud';
 import { Avatar } from '../components/Avatar';
-import { DeveloperBadge, isDeveloper } from '../components/DeveloperBadge';
+import { UserTags } from '../components/TagBadge';
+import { isAdminProfile } from '../../account/tags';
 import { useDesktop } from '../useMedia';
 
 const REGIONS = ['US', 'GB', 'DE', 'FR', 'RU', 'UA', 'KZ', 'BR', 'JP', 'KR', 'IN', 'TR', 'PL', 'ES', 'IT', 'CA', 'AU'];
@@ -224,6 +225,7 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
     if (section) document.getElementById('settings-'+section)?.scrollIntoView();
   }, [section]);
   const t = useT();
+  const ru = useLang() === 'ru';
   const s = useSettings();
   const pop = useUi((x) => x.pop);
   const open = useUi((x) => x.open);
@@ -299,7 +301,7 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
               <span className="cell-label">
                 <span className="dev-name">
                   <span>{account.profile.displayName}</span>
-                  {isDeveloper(account.profile) && <DeveloperBadge size={15} />}
+                  <UserTags user={account.profile} size={15} />
                 </span>
                 <small>
                   @{account.profile.username} · {account.mode === 'supabase' ? t('modeCloud') : t('modeLocal')}
@@ -309,6 +311,15 @@ export function Settings({ section }: {section?: 'playback' | 'appearance' | 'eq
                 <span>{t('edit')}</span>
               </button>
             </div>
+            {isAdminProfile(account.profile) && (
+              <button className="cell noicon" onClick={() => open({ type: 'tagsAdmin' })}>
+                <span className="cell-label">
+                  {ru ? 'Теги пользователей' : 'User tags'}
+                  <small>{ru ? 'Выдавать и убирать теги у любого аккаунта' : 'Assign and remove tags for any account'}</small>
+                </span>
+                <IconChevronRight size={16} style={{ opacity: 0.4 }} />
+              </button>
+            )}
             {account.profile.email && !account.profile.email.endsWith('.local') && (
               <div className="cell noicon">
                 <span className="cell-label">{t('email')}</span>

@@ -6,7 +6,7 @@ import { seek } from '../../player/engine';
 import { usePlayer } from '../../store/player';
 import { useUi } from '../../store/ui';
 import { Avatar } from '../components/Avatar';
-import { DeveloperBadge, isDeveloper } from '../components/DeveloperBadge';
+import { UserTags } from '../components/TagBadge';
 import { toast } from '../components/Toast';
 import { fmtTime, useT } from '../i18n';
 import { IconComment, IconSend, IconTrash } from '../icons';
@@ -122,7 +122,7 @@ export function CommentsPanel({ compact }: { compact?: boolean }) {
                 <div className="comment-head">
                   <b className="dev-name">
                     <span>{c.author.displayName}</span>
-                    {isDeveloper(c.author) && <DeveloperBadge size={14} />}
+                    <UserTags user={c.author} size={14} />
                   </b>
                   <span>@{c.author.username}</span>
                   <span>· {ago(c.createdAt, ru)}</span>

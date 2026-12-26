@@ -1906,8 +1906,16 @@ body .app {
 }
 
 .app .ny-glyph {
+  display: inline-block;
   flex: none;
   color: color-mix(in srgb, var(--pulse-ink) 72%, #b9d4ff);
+  background-color: currentColor;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  mask-size: contain;
   opacity: 0.9;
   animation: ny-spin-slow 18s linear infinite;
 }
@@ -2021,3 +2029,273 @@ body .app {
   }
 }
 
+
+/* User tags / badges */
+.user-tags {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.user-tag {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 30%;
+  overflow: hidden;
+  line-height: 1;
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), 0 1px 2px rgba(0, 0, 0, 0.16);
+}
+
+.user-tag-img {
+  display: block;
+  width: 72%;
+  height: 72%;
+  object-fit: contain;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25));
+}
+
+.user-tag-letter {
+  font-size: 0.62em;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Developer tag admin sheet */
+.tags-admin {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 10px;
+}
+
+.tags-admin-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.tags-admin-search .field {
+  flex: 1;
+  min-height: 42px;
+}
+
+.tags-admin .empty.tags-admin-error {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--danger, #fb7185) 35%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--danger, #fb7185) 10%, transparent);
+  color: var(--danger, #fb7185);
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+
+.tags-admin-section {
+  display: grid;
+  gap: 10px;
+}
+
+.tags-admin-section h3 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-2, #9699a8);
+}
+
+.tags-admin-section h3 small {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.tags-admin-catalog {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tags-admin-catalog-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 6px;
+  border-radius: 12px;
+  background: var(--control-surface, #232329);
+  border: 1px solid var(--control-edge, #333338);
+}
+
+.tags-admin-catalog-item b {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.2;
+}
+
+.tags-admin-catalog-item small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-2, #9699a8);
+}
+
+.tags-admin-hint {
+  font-size: 12px;
+  color: var(--text-2, #9699a8);
+}
+
+.tags-admin-create {
+  border: 1px solid var(--control-edge, #333338);
+  border-radius: 14px;
+  background: var(--control-surface, #232329);
+  padding: 10px 12px;
+}
+
+.tags-admin-create summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-2, #9699a8);
+  list-style: none;
+}
+
+.tags-admin-create summary::-webkit-details-marker { display: none; }
+
+.tags-admin-create-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.tags-admin-create-grid .field,
+.tags-admin-create-grid .btn {
+  min-height: 38px;
+  font-size: 12.5px;
+}
+
+.tags-admin-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.tags-admin-color {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+}
+
+.tags-admin-color.on {
+  border-color: var(--ink, #fafafa);
+  transform: scale(1.08);
+}
+
+.tags-admin-users {
+  display: grid;
+  gap: 8px;
+}
+
+.tags-admin-user {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--control-surface, #232329);
+  border: 1px solid var(--control-edge, #333338);
+}
+
+.tags-admin-user-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tags-admin-user-head > div {
+  min-width: 0;
+}
+
+.tags-admin-user-head b {
+  display: block;
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tags-admin-user-head small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-2, #9699a8);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tags-admin-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tags-admin-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 3px 10px 3px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--control-edge, #333338);
+  background: transparent;
+  color: var(--text-2, #9699a8);
+  font-size: 11.5px;
+  font-weight: 600;
+  opacity: 0.72;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, color 0.14s ease;
+}
+
+.tags-admin-toggle:hover:not(:disabled) {
+  opacity: 1;
+  border-color: var(--ink, #fafafa);
+  color: var(--ink, #fafafa);
+}
+
+.tags-admin-toggle.on {
+  opacity: 1;
+  background: color-mix(in srgb, var(--ink, #fafafa) 10%, transparent);
+  border-color: color-mix(in srgb, var(--ink, #fafafa) 38%, transparent);
+  color: var(--ink, #fafafa);
+}
+
+.tags-admin-toggle:disabled { opacity: 0.4; cursor: wait; }
+
+.tags-admin-toggle-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  flex: none;
+  overflow: hidden;
+}
+
+.tags-admin-toggle-icon .user-tag-img {
+  width: 12px;
+  height: 12px;
+}
+
+.tags-admin-select {
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+@media (max-width: 520px) {
+  .tags-admin-create-grid { grid-template-columns: minmax(0, 1fr); }
+}

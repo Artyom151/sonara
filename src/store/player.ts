@@ -32,9 +32,9 @@ interface PlayerState {
   rate: number;
   error: string | null;
   expanded: boolean;
-  lastRemoved: { track: Track; index: number } | null;
+  lastRemoved: { track: Track; index: number; baseIndex?: number } | null;
   current: () => Track | undefined;
-  playQueue: (tracks: Track[], index?: number, context?: QueueContext) => void;
+  playQueue: (tracks: Track[], index?: number, context?: QueueContext, start?: { playing: boolean; position: number }) => void;
   playNext: (t: Track) => void;
   addToQueue: (t: Track[]) => void;
   removeAt: (i: number) => void;
@@ -50,12 +50,19 @@ interface PlayerState {
 }
 
 const shuffled = <T,>(list: T[], keepFirst?: T) => {
-  const rest = list.filter((x) => x !== keepFirst);
+  const rest = [...list];
+  const keepIndex = keepFirst === undefined ? -1 : rest.indexOf(keepFirst);
+  if (keepIndex >= 0) rest.splice(keepIndex, 1);
   for (let i = rest.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [rest[i], rest[j]] = [rest[j], rest[i]];
   }
   return keepFirst ? [keepFirst, ...rest] : rest;
+};
+
+const findTrack = (queue: Track[], track: Track | undefined) => {
+  const identity = track ? queue.indexOf(track) : -1;
+  return identity >= 0 ? identity : queue.findIndex((item) => item.key === track?.key);
 };
 
 export const usePlayer = create<PlayerState>()(
@@ -79,8 +86,8 @@ export const usePlayer = create<PlayerState>()(
       expanded: false,
       lastRemoved: null,
       current: () => get().queue[get().index],
-      playQueue: (tracks, index = 0, context) => {
-        const { shuffle } = get();
+      playQueue: (tracks, index = 0, context, initial) => {
+        const { shuffle, restart } = get();
         const start = tracks[index];
         const queue = shuffle ? shuffled(tracks, start) : tracks;
         set({
@@ -88,8 +95,9 @@ export const usePlayer = create<PlayerState>()(
           queue,
           index: shuffle ? 0 : index,
           context: context ?? get().context,
-          playing: true,
-          position: 0,
+          playing: tracks.length > 0 && (initial?.playing ?? true),
+          position: initial?.position ?? 0,
+          restart: restart + 1,
           error: null,
           lastRemoved: null,
         });
@@ -99,7 +107,10 @@ export const usePlayer = create<PlayerState>()(
           if (!s.queue.length) return { queue: [t], baseQueue: [t], index: 0, playing: true };
           const queue = [...s.queue];
           queue.splice(s.index + 1, 0, t);
-          return { queue, baseQueue: [...s.baseQueue, t] };
+          const baseQueue = [...s.baseQueue];
+          const baseIndex = findTrack(baseQueue, s.queue[s.index]);
+          baseQueue.splice(baseIndex < 0 ? baseQueue.length : baseIndex + 1, 0, t);
+          return { queue, baseQueue };
         }),
       addToQueue: (ts) =>
         set((s) =>
@@ -111,7 +122,11 @@ export const usePlayer = create<PlayerState>()(
         set((s) => {
           if (i <= s.index || i >= s.queue.length) return s;
           const queue = s.queue.filter((_, j) => j !== i);
-          return { queue, baseQueue: queue, lastRemoved: { track: s.queue[i], index: i } };
+          const track = s.queue[i];
+          const baseQueue = [...s.baseQueue];
+          const baseIndex = findTrack(baseQueue, track);
+          if (baseIndex >= 0) baseQueue.splice(baseIndex, 1);
+          return { queue, baseQueue, lastRemoved: { track, index: i, baseIndex } };
         }),
       moveAt: (from, to) =>
         set((s) => {
@@ -119,28 +134,40 @@ export const usePlayer = create<PlayerState>()(
           const queue = [...s.queue];
           const [track] = queue.splice(from, 1);
           queue.splice(to, 0, track);
-          return { queue, baseQueue: queue };
+          const baseQueue = [...s.baseQueue];
+          const baseFrom = findTrack(baseQueue, track);
+          const baseTo = findTrack(baseQueue, s.queue[to]);
+          if (baseFrom >= 0 && baseTo >= 0) {
+            baseQueue.splice(baseFrom, 1);
+            const anchor = findTrack(baseQueue, s.queue[to]);
+            baseQueue.splice(anchor + Number(from < to), 0, track);
+          }
+          return { queue, baseQueue };
         }),
       undoRemove: () =>
         set((s) => {
           if (!s.lastRemoved) return s;
           const queue = [...s.queue];
           queue.splice(Math.min(Math.max(s.index + 1, s.lastRemoved.index), queue.length), 0, s.lastRemoved.track);
-          return { queue, baseQueue: queue, lastRemoved: null };
+          const baseQueue = [...s.baseQueue];
+          const baseIndex = s.lastRemoved.baseIndex ?? s.lastRemoved.index;
+          baseQueue.splice(baseIndex < 0 ? baseQueue.length : baseIndex, 0, s.lastRemoved.track);
+          return { queue, baseQueue, lastRemoved: null };
         }),
-      jump: (i) => set({ index: i, playing: true, position: 0, error: null }),
+      jump: (i) => set((s) => i >= 0 && i < s.queue.length
+        ? { index: i, playing: true, position: 0, error: null, restart: s.restart + 1 } : s),
       next: (auto = false) => {
-        const { index, queue, repeat } = get();
-        if (auto && repeat === 'one') return set({ position: 0, playing: true });
-        if (index + 1 < queue.length) return set({ index: index + 1, position: 0, playing: true, error: null });
-        if (repeat === 'all' && queue.length) return set({ index: 0, position: 0, playing: true, error: null });
+        const { index, queue, repeat, restart } = get();
+        if (auto && repeat === 'one') return set({ position: 0, playing: true, restart: restart + 1 });
+        if (index + 1 < queue.length) return set({ index: index + 1, position: 0, playing: true, error: null, restart: restart + Number(queue[index + 1].key === queue[index]?.key) });
+        if (repeat === 'all' && queue.length) return set({ index: 0, position: 0, playing: true, error: null, restart: restart + Number(queue[0].key === queue[index]?.key) });
         if (!auto) return;
         set({ playing: false });
       },
       prev: () => {
-        const { index, position, restart } = get();
+        const { index, position, restart, queue } = get();
         if (position > 3 || index === 0) return set({ position: 0, restart: restart + 1, error: null });
-        set({ index: index - 1, position: 0, playing: true, error: null });
+        set({ index: index - 1, position: 0, playing: true, error: null, restart: restart + Number(queue[index - 1]?.key === queue[index]?.key) });
       },
       toggleShuffle: () =>
         set((s) => {
@@ -150,7 +177,7 @@ export const usePlayer = create<PlayerState>()(
             return { shuffle: true, queue, index: 0 };
           }
           const queue = s.baseQueue.length ? s.baseQueue : s.queue;
-          return { shuffle: false, queue, index: Math.max(0, queue.findIndex((t) => t.key === cur?.key)) };
+          return { shuffle: false, queue, index: Math.max(0, findTrack(queue, cur)) };
         }),
       cycleRepeat: () => set((s) => ({ repeat: NEXT_REPEAT[s.repeat] })),
       setExpanded: (expanded) => set({ expanded }),
@@ -159,17 +186,29 @@ export const usePlayer = create<PlayerState>()(
     {
       name: 'sonara.player',
       storage: throttledStorage(3000),
-      partialize: (s) => ({
-        queue: s.queue.slice(0, 200),
-        baseQueue: s.baseQueue.slice(0, 200),
-        index: s.index,
-        context: s.context,
-        shuffle: s.shuffle,
-        repeat: s.repeat,
-        volume: s.volume,
-        rate: s.rate,
-        position: s.position,
-      }),
+      merge: (saved, current) => {
+        const restored = { ...current, ...(saved as Partial<PlayerState>) };
+        if (restored.index < 0 || restored.index >= restored.queue.length) {
+          return { ...restored, index: Math.max(0, restored.queue.length - 1), position: 0 };
+        }
+        return restored;
+      },
+      partialize: (s) => {
+        const from = Math.max(0, s.index - 100);
+        const queue = s.queue.slice(from, from + 200);
+        const retained = new Set(queue.map((track) => track.key));
+        return {
+          queue,
+          baseQueue: s.baseQueue.filter((track) => retained.has(track.key)),
+          index: s.index - from,
+          context: s.context,
+          shuffle: s.shuffle,
+          repeat: s.repeat,
+          volume: s.volume,
+          rate: s.rate,
+          position: s.position,
+        };
+      },
     },
   ),
 );
