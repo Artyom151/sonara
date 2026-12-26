@@ -5,6 +5,8 @@ English version: [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-26
+
 ### Исправлено
 - **Критическая проблема со скоростью воспроизведения на ПК (искажения, треск и заикания)**:
   - На Windows (WebView2/Chromium) и macOS (WKWebView) изменение скорости и тона теперь работает через нативный `<audio>` (`preservesPitch = false`, `webkitPreservesPitch = false`), как на Android и iOS — без скачивания всего трека в память, без передекодирования, без склейки HLS-сегментов и с чистым ресемплером.

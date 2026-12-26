@@ -5,6 +5,8 @@ Russian version: [CHANGELOG_ru.md](CHANGELOG_ru.md).
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-26
+
 ### Fixed
 - **Critical desktop playback speed issue (distortion, crackling and stuttering)**:
   - Windows (WebView2/Chromium) and macOS (WKWebView) now use native `<audio>` rate/pitch scaling (`preservesPitch = false`, `webkitPreservesPitch = false`) just like Android and iOS — eliminating full-track re-decoding, HLS concatenation artifacts and coarse buffer resampling.
