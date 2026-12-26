@@ -1,11 +1,3 @@
-import favouriteActive from '../../../assets/favourite-active.png?no-inline';
-import favouriteInactive from '../../../assets/favourite-inactive.png?no-inline';
-import mainActive from '../../../assets/main-active.png?no-inline';
-import mainInactive from '../../../assets/main-inactive.png?no-inline';
-import profileActive from '../../../assets/profile-active.png?no-inline';
-import profileInactive from '../../../assets/profile-inactive.png?no-inline';
-import searchActive from '../../../assets/search-active.png?no-inline';
-import searchInactive from '../../../assets/search-inactive.png?no-inline';
 import { useAccount } from '../../account/store';
 import { useUi, type Tab } from '../../store/ui';
 import { useLang, useT } from '../i18n';
@@ -27,16 +19,11 @@ export function NavigationItem({ id, Icon, mobile = false }: (typeof navigation)
   const active = useUi((s) => s.tab === id && (mobile || !s.stacks[id].length));
   const t = useT();
   const library = useLibraryLabel();
-  const label = id === 'likes' ? library : t(id);
-  const mobileIcons: Record<Tab, { active: string; inactive: string }> = {
-    home: { active: mainActive, inactive: mainInactive },
-    search: { active: searchActive, inactive: searchInactive },
-    likes: { active: favouriteActive, inactive: favouriteInactive },
-    profile: { active: profileActive, inactive: profileInactive },
-  };
+  const ru=useLang()==='ru';
+  const label = id==='profile' ? (ru?'Меню':'Menu') : id === 'likes' ? library : t(id);
   return (
     <button className="nav-item" aria-label={mobile ? label : undefined} aria-current={active ? 'page' : undefined} onClick={() => useUi.getState().setTab(id)}>
-      {mobile ? <img className="mobile-nav-icon" src={mobileIcons[id][active ? 'active' : 'inactive']} alt="" /> : <Icon filled={active} size={22} />}
+      {id==='profile'?<svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 6h18M3 12h18M3 18h12"/></svg>:<Icon filled={active} size={24}/>}
       {!mobile && <span>{label}</span>}
     </button>
   );

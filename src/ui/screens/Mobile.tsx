@@ -1,31 +1,39 @@
+import { useDesktop } from '../useMedia';
 import type { Track } from '../../core/types';
 import { useLibrary } from '../../store/library';
 import { usePlayer } from '../../store/player';
-import { useSettings } from '../../store/settings';
+
 import { useUi } from '../../store/ui';
-import { Notifications, Wordmark, useAccountName } from '../components/Navigation';
+import { PulseHeader, useArtistPool } from './Pulse';
 import { Art } from '../components/controls';
 import { TrackList } from '../components/TrackRow';
 import { toggleWave, useWavePlaying } from '../desktop/WaveHero';
 import { useLang, useT } from '../i18n';
 import { IconArrowRight, IconPause, IconPlay } from '../icons';
-import { useDesktop } from '../useMedia';
 
-function WaveCard() {
+
+function WaveCard({ suggestions }: { suggestions: Track[] }) {
   const ru = useLang() === 'ru';
   const t = useT();
+  const pool = useArtistPool(suggestions).slice(0,8);
   const { playing } = useWavePlaying();
   const title = ru ? 'Моя волна' : 'My wave';
   return (
     <section className="wave-card">
       <button className="wave-card-details" onClick={() => useUi.getState().push({ name: 'wave' })}>
         <strong>{title}</strong>
-        <small>{ru ? 'Персональная подборка' : 'Personal mix'}</small>
+
       </button>
+      <div className="pulse-orbit">
+        {!pool.length && <div className="pulse-empty" aria-hidden="true"/>}
+        {pool.map((track,i)=>{
+          const angle=2*Math.PI*i/pool.length;
+          return <button key={track.key} aria-label={track.artist} style={{left:50+38*Math.sin(angle)+'%',top:50-38*Math.cos(angle)+'%'}} onClick={()=>useUi.getState().push({name:'preferences'})}><Art src={track.artwork} seed={track.artist}/></button>
+        })}
       <button className="wave-hero-play" aria-label={`${title} · ${playing ? t('pause') : t('play')}`} onClick={() => toggleWave(title)}>
-        {playing ? <IconPause size={18} /> : <IconPlay size={18} />}
-        {playing ? t('pause') : ru ? 'Играть волну' : 'Play wave'}
-      </button>
+        {playing ? <IconPause size={29} /> : <IconPlay size={29} />}
+
+      </button></div>
     </section>
   );
 }
@@ -43,23 +51,20 @@ export function HomeOverview({ picks, chart, loading, error, reload }: { picks: 
   const t = useT();
   const ru = useLang() === 'ru';
   const desktop = useDesktop();
-  const profileName = useAccountName();
-  const localName = useSettings((s) => s.displayName);
   const recent = useLibrary((s) => s.recent);
   const hour = new Date().getHours();
   const greeting = ru
     ? hour < 6 || hour >= 23 ? 'Доброй ночи' : hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер'
     : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-  const name = profileName || (localName === 'Listener' ? '' : localName);
-  const resume = ru ? 'Продолжить' : 'Continue listening';
+  const resume = ru ? 'Слушали недавно' : 'Continue listening';
   const tracks = picks.length ? picks : chart;
   const section = chart.length ? t('trendingNow') : t('forYou');
   return (
     <div className="home-overview">
       <div className="home-hero">
-        {!desktop && <header className="page-toolbar"><Wordmark /><Notifications /></header>}
-        <h1>{greeting}{name && <>, <span>{name}</span></>}</h1>
-        <WaveCard />
+        <PulseHeader/>
+        <h1>{greeting}</h1>
+        <WaveCard suggestions={tracks}/>
       </div>
       {!!recent.length && <section>
         <header className="content-heading"><h2>{resume}</h2><button className="icon-button" aria-label={t('recentlyPlayed')} onClick={() => useUi.getState().push({ name: 'recent' })}><IconArrowRight size={19} /></button></header>

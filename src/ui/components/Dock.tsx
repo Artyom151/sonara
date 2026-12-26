@@ -39,7 +39,7 @@ export function MiniPlayer({ textured = false }: { textured?: boolean }) {
       <button className="icon-button mini-play" aria-label={playing ? t('pause') : t('play')} onClick={togglePlay}>
         {loading && playing ? <span className="spinner" /> : playing ? <IconPause size={20} /> : <IconPlay size={20} />}
       </button>
-      {!textured && <MiniProgress />}
+      <MiniProgress />
     </div>
   );
 }

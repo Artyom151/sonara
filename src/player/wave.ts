@@ -1,3 +1,4 @@
+import { usePreferences, preference, previousPicks, rememberPicks } from './preferences';
 import { create } from 'zustand';
 import { api } from '../core';
 import type { Track } from '../core/types';
@@ -8,7 +9,7 @@ import { toast } from '../ui/components/Toast';
 import { collect } from './similar';
 import { useStats } from '../store/stats';
 import { isBlocked, knownArtists, moodBias } from './waveMood';
-import { dedupeKey, features, makeCtx, mix, pick, topTokens, words, type Candidate, type Profile } from './taste';
+import { strongTasteMatch, dedupeKey, features, makeCtx, mix, pick, topTokens, words, type Candidate, type Profile } from './taste';
 
 /* Sonara Wave
    A live, endless playlist. A style profile (weighted tokens: genres, tags,
@@ -60,6 +61,7 @@ export { relatedCache, tagCache } from './similar';
 /* Candidates */
 
 /** Anchors: the tracks the wave currently "likes" most (seeds, liked, fully played). */
+let personalStation = false;
 let anchors: Track[] = [];
 let waveSeeds: Track[] = [];
 
@@ -112,15 +114,16 @@ export function refillWave(count = 12): Promise<void> {
       ...makeCtx([...waveSeeds, ...anchors], station.profile, queue.slice(-6).map((track) => track.artist.toLowerCase().trim())),
       bias: moodBias(settings.waveMood, known),
     };
-    const recent = new Set(library.recent.slice(0, 25).map(dedupeKey));
-    const fresh = pool.filter(({ track }) => !recent.has(dedupeKey(track)));
+    const recent = new Set([...previousPicks(), ...library.recent.slice(0, 50).map(dedupeKey)]);
+    const fresh = pool.filter(c => !recent.has(dedupeKey(c.track)) && (!personalStation || strongTasteMatch(c,ctx)));
     const chosen = pick(fresh, ctx, count);
-    if (!chosen.length && !settings.waveDiscovery) chosen.push(...pick(pool, ctx, count));
+
     if (!chosen.length) {
       retryAfter = Date.now() + 15_000;
       return;
     }
     const picked = chosen.map((candidate) => candidate.track);
+    rememberPicks(picked);
     const reasons = Object.fromEntries(chosen.map(({ track, cand }) => [track.key, reasonFor(cand, station.profile, ru)]));
     useWave.setState((state) => ({
       seen: [...state.seen, ...picked.map((track) => track.key)],
@@ -154,15 +157,27 @@ async function seedsFor(s: WaveSeed | undefined): Promise<Seeds> {
   if (!s) {
     const { likes, recent, dislikes } = useLibrary.getState();
     const settings = useSettings.getState();
-    const known = knownArtists(useStats.getState().artists);
+    const artists = usePreferences.getState().artists;
     const excluded = new Set(dislikes);
-    const accepted = (track: Track) => !excluded.has(track.key) && candidateAllowed(track, settings, known);
-    const personal = [...likes.slice(0, 24), ...recent.slice(0, 20)].filter(accepted);
+    const accepted = (track: Track) => !excluded.has(track.key) && settings.sources[track.source] !== false && !isBlocked(track,settings.waveBlocked);
+    const listens = useStats.getState().timedPlays.slice(0,100);
+    const plays = new Map<string,number>();
+    for(const {track} of listens) plays.set(track.key,(plays.get(track.key)??0)+1);
+    const repeated = listens.filter(p=>plays.get(p.track.key)!>1).map(p=>p.track);
+    const pool = [...usePreferences.getState().seeds, ...likes.slice(0, 24), ...repeated, ...recent.slice(0,20)];
+    const personal = [...new Map(pool.filter(accepted).map(t=>[t.key,t])).values()];
+    for (const track of personal) {
+      const weight = likes.some(t=>t.key===track.key) || artists.includes(track.artist) ? 1 : .25;
+      const repeatBonus = Math.min(1,(plays.get(track.key)??0)*.2);
+      mix(profile,features(track),preference(track,artists)*(weight+repeatBonus));
+    }
+    personal.sort((a,b) => preference(b,artists)-preference(a,artists));
     const byArtist = new Map<string, Track>();
     for (const track of personal) {
       const artist = track.artist.toLowerCase().trim();
       if (!byArtist.has(artist)) byArtist.set(artist, track);
     }
+    if (!byArtist.size && (likes.length || recent.length || artists.length)) throw new Error("No eligible seeds");
     if (byArtist.size) return { seeds: [...byArtist.values()].slice(0, 8), profile };
     const home = await api.home();
     return { seeds: [...home.picks, ...(home.deezer ?? []), ...(home.youtube ?? [])].filter(accepted).slice(0, 8), profile };
@@ -210,7 +225,7 @@ export async function startWave(seed?: WaveSeed, label?: string) {
     const disliked = new Set(useLibrary.getState().dislikes);
     const known = knownArtists(useStats.getState().artists);
     const seeds = found.seeds.filter((track) => !disliked.has(track.key) &&
-      (s?.kind === 'track' || candidateAllowed(track, settings, known)));
+      (!s || s.kind === 'track' || candidateAllowed(track, settings, known)));
     const { profile } = found;
     const title = found.title ?? label ?? (ru ? 'Волна' : 'Wave');
 
@@ -221,8 +236,24 @@ export async function startWave(seed?: WaveSeed, label?: string) {
     setProfile(profile);
     useWave.setState({ label: title, seedArt: seeds.slice(0, 3).map((t) => t.artwork ?? '').filter(Boolean) });
 
-    // Start immediately with the strongest seed, then build the stream around it.
-    const first = s?.kind === 'track' ? s.track : seeds[0];
+    personalStation = !s;
+    let first = seeds[0];
+    if (!s) {
+      const library = useLibrary.getState();
+      const history = previousPicks();
+      const recent = new Set(library.recent.slice(0,50).map(dedupeKey));
+      const ctx = { ...makeCtx(seeds, profile), bias: moodBias(settings.waveMood, known) };
+      const candidates = await collect(anchors, profile);
+      if (session !== generation) return;
+      if (usePlayer.getState().queue !== initial.queue && !isWaveContext()) return stopWave();
+      const fresh = (t: Track) => !history.has(dedupeKey(t)) && !recent.has(dedupeKey(t)) &&
+        !disliked.has(t.key) && candidateAllowed(t,settings,known);
+      const ranked = pick(candidates.filter(c => fresh(c.track) && strongTasteMatch(c,ctx)),ctx,5);
+      const start = ranked[Math.floor(Math.random()*ranked.length)]?.track ?? seeds.find(fresh);
+      if (!start) throw new Error('No fresh matches');
+      first = start;
+    }
+    rememberPicks([first]);
     useWave.setState({ seen: [first.key], reasons: { [first.key]: ru ? 'Начало волны' : 'Wave start' } });
     usePlayer.getState().playQueue([first], 0, { title: `${ru ? 'Волна' : 'Wave'} · ${title}`, id: WAVE_ID });
     await refillWave(14);
@@ -251,7 +282,7 @@ export async function rerollWave() {
   const kept = p.queue.filter((track, index) => index <= p.index || !generated[track.key]);
   const keptKeys = new Set(kept.map((t) => t.key));
   useWave.setState((s) => ({
-    seen: s.seen.filter((key) => keptKeys.has(key)),
+
     reasons: Object.fromEntries(Object.entries(s.reasons).filter(([key]) => keptKeys.has(key))),
   }));
   usePlayer.setState({ queue: kept, baseQueue: kept });

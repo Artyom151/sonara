@@ -4,6 +4,8 @@ import type { Playlist, Source, Track } from '../core/types';
 export type Tab = 'home' | 'search' | 'likes' | 'profile';
 
 export type Route =
+  | { name: 'account' }
+  | { name: 'preferences' }
   | { name: 'genre'; urn: string; title: string; artwork?: string }
   | { name: 'playlist'; source: Source; id: string; title: string; artwork?: string; preview?: Playlist }
   | { name: 'local'; id: string }

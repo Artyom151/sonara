@@ -233,12 +233,18 @@ export function strongTasteMatch(c: Candidate, ctx: RankCtx): boolean {
     const script = scriptOf(`${c.track.title} ${c.track.artist}`);
     if (script && script !== ctx.script) return false;
   }
-  return (genreOverlap && similarity >= 0.2) || (c.votes >= 2 && similarity >= 0.2) || similarity >= 0.34;
+  return (c.votes >= 2 && c.related >= .75) || (genreOverlap && similarity >= 0.2) || (c.votes >= 2 && similarity >= 0.2) || similarity >= 0.34;
 }
 
 /** Collapse "Title" / "Title (Official Video)" / "Title - Remastered" of one artist into one entry. */
-export const dedupeKey = (t: Track) =>
-  `${t.artist.toLowerCase().trim()}|${words(t.title).slice(0, 5).join(' ')}`;
+export function dedupeKey(track: Track) {
+  const clean = (text: string) => text.normalize('NFKC').toLowerCase()
+    .replace(/\b(?:official|audio|video|lyrics?|visuali[sz]er|hd|hq|topic)\b/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const artist = clean(track.artist);
+  const title = clean(track.title);
+  return artist + '|' + (title.startsWith(artist + ' ') ? title.slice(artist.length + 1) : title);
+}
 
 /**
  * Pick `count` tracks: best score first, at most `perArtist` per artist, no near-duplicates, and

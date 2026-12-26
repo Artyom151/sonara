@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Track } from '../src/core/types';
-import { features, flagsOf, makeCtx, mergeCandidates, mix, pick, scoreCandidate, scriptOf, type Candidate, type Profile } from '../src/player/taste';
+import { dedupeKey, strongTasteMatch, features, flagsOf, makeCtx, mergeCandidates, mix, pick, scoreCandidate, scriptOf, type Candidate, type Profile } from '../src/player/taste';
 
 let n = 0;
 const T = (title: string, artist: string, o: Partial<Track> = {}): Track => ({
@@ -101,4 +101,19 @@ test('merge adds votes and keeps the best rank', () => {
   assert.equal(merged[0].votes, 2);
   assert.equal(merged[0].related, 0.8);
   assert.deepEqual(merged[0].via, ['a', 'b']);
+});
+
+test('recording identity ignores upload labels and preserves numbered titles', () => {
+  const song = T('Горы', 'Группа');
+  assert.equal(dedupeKey(song), dedupeKey(T('Группа — Горы (Official Video)', 'Группа - Topic')));
+  assert.notEqual(dedupeKey(T('1999', 'Group')),dedupeKey(T('2000', 'Group')));
+});
+
+test('personal match requires evidence beyond a single unrelated recommendation', () => {
+  const seeds = [T('First','Artist'), T('Second','Band')];
+  const ctx = makeCtx(seeds,profileOf(seeds));
+  const other = T('Third','Singer');
+  assert.equal(strongTasteMatch(cand(other,{votes:1,related:.96}),ctx),false);
+  assert.equal(strongTasteMatch(cand(other,{votes:2,related:.96}),ctx),true);
+  assert.equal(strongTasteMatch(cand(T('Third karaoke','Singer'),{votes:3,related:1}),ctx),false);
 });

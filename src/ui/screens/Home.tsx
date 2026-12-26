@@ -1,3 +1,5 @@
+import { dedupeKey } from '../../player/taste';
+import { isBlocked } from '../../player/waveMood';
 import { HomeOverview } from './Mobile';
 import { api } from '../../core';
 import type { HomeData, Playlist, Track, TrendingGenre } from '../../core/types';
@@ -72,7 +74,7 @@ export function useHome() {
   return useAsync<HomeData>(`home:${sources.soundcloud}:${sources.youtube}:${sources.deezer ?? true}:${!!key}`, () => api.home());
 }
 
-const unique = (tracks: Track[]) => tracks.filter((x, i) => tracks.findIndex((y) => y.key === x.key) === i);
+const unique = (tracks: Track[]) => tracks.filter((x, i) => tracks.findIndex((y) => y.key === x.key || dedupeKey(y) === dedupeKey(x)) === i);
 
 export function Home() {
   const t = useT();
@@ -81,9 +83,19 @@ export function Home() {
   const personal = usePersonalPicks();
   const dislikes = useLibrary((s) => s.dislikes);
   const sources = useSettings((s) => s.sources);
-  const visible = (tracks: Track[]) => unique(tracks).filter((track) => !dislikes.includes(track.key) && sources[track.source] !== false);
-  const picks = visible(personal.personal ? personal.tracks : (data?.picks ?? []));
-  const chart = picks.length || personal.loading ? [] : visible([...(data?.deezer ?? []), ...(data?.youtube ?? [])]);
+  const blocked = useSettings(s=>s.waveBlocked);
+  const visible = (tracks: Track[]) => unique(tracks).filter((track) => !isBlocked(track,blocked) && !dislikes.includes(track.key) && sources[track.source] !== false);
+  const recent = useLibrary(s=>s.recent);
+  const used = new Set(recent.slice(0, 30).map(dedupeKey));
+  function reserve(tracks: Track[], count: number) {
+    const rows = visible(tracks).filter(t=>!used.has(dedupeKey(t))).slice(0,count);
+    rows.forEach(t=>used.add(dedupeKey(t)));
+    return rows;
+  }
+  const picks = reserve(personal.tracks,16);
+  const chart = picks.length || personal.loading ? [] : reserve([...(data?.picks ?? []), ...(data?.deezer ?? []), ...(data?.youtube ?? [])], 8);
+  const youtube = reserve(data?.youtube??[],8);
+  const deezer = reserve(data?.deezer??[],10);
 
   return (
     <div className="screen sonara-page home-page">
@@ -132,19 +144,19 @@ export function Home() {
               </div>
             </section>
           )}
-          {data.youtube.length > 0 && (
+          {youtube.length > 0 && (
             <section className="section">
               <SectionHead title={t('trendingYoutube')} onAll={() => push({ name: 'all', kind: 'youtube' })} />
               <div className="picks-grid">
-                <TrackList tracks={data.youtube.slice(0, 8)} context={{ title: t('trendingYoutube'), id: 'youtube' }} meta="plays" />
+                <TrackList tracks={youtube} context={{ title: t('trendingYoutube'), id: 'youtube' }} meta="plays" />
               </div>
             </section>
           )}
-          {!!data.deezer?.length && (
+          {!!deezer.length && (
             <section className="section">
               <SectionHead title={t('deezerChart')} />
               <div className="picks-grid">
-                <TrackList tracks={data.deezer.slice(0, 10)} context={{ title: t('deezerChart'), id: 'deezer' }} />
+                <TrackList tracks={deezer} context={{ title: t('deezerChart'), id: 'deezer' }} />
               </div>
             </section>
           )}

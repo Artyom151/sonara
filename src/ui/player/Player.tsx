@@ -1,3 +1,4 @@
+import { NavigationItem, navigation, Wordmark } from '../components/Navigation';
 import downloadIcon from '../../../assets/download.png?no-inline';
 import lyricsIcon from '../../../assets/lyrics.png?no-inline';
 import commentsIcon from '../../../assets/message-text-2(2).png?no-inline';
@@ -67,6 +68,7 @@ function UpNext() {
   const next = queue.slice(index + 1, index + 30);
   return (
     <div className="pl-upnext">
+      {queue[index] && <div className="pl-upnext-row pulse-current"><Art src={queue[index].artwork} seed={queue[index].key}/><span><b>{queue[index].title}</b><small>{queue[index].artist}</small></span></div>}
       {next.length ? (
         next.map((x, i) => (
           <button key={`${x.key}-${i}`} className="pl-upnext-row" onClick={() => usePlayer.getState().jump(index + 1 + i)}>
@@ -443,8 +445,21 @@ export function Player() {
 
           {desktop ? (
             <div className="desktop-player-layout">
+              <aside className="pulse-sidebar" onClick={e=>{if((e.target as Element).closest('button'))close()}}>
+                <Wordmark/>
+                {navigation.map(item=><NavigationItem key={item.id} {...item}/>)}
+                <button onClick={()=>useUi.getState().push({name:'liked'})}>{t('likedSongs')}</button>
+                <button onClick={()=>useUi.getState().push({name:'downloads'})}>{t('downloads')}</button>
+              </aside>
               <section className="desktop-player-deck">
                 <Stage track={track} view="cover" lyrics={lyrics} />
+                <header className="desktop-player-track">
+                  <div className="pl-title">
+                    <h1>{track.title}</h1>
+                    <button className="pl-sub link" onClick={(event) => goToArtist(track, event.currentTarget.getBoundingClientRect())}>{track.artist}</button>
+                  </div>
+                  <LikeButton track={track} className="pl-btn" />
+                </header>
                 <footer className="pl-bar desktop-player-transport">
                   <Scrubber />
                   <PlaybackControls />
@@ -453,22 +468,15 @@ export function Player() {
                     <Volume />
                   </div>
                 </footer>
-              </section>
-
-              <section className="desktop-player-details">
-                <header className="desktop-player-track">
-                  <div className="pl-title">
-                    <h1>{track.title}</h1>
-                    <button className="pl-sub link" onClick={(event) => goToArtist(track, event.currentTarget.getBoundingClientRect())}>{track.artist}</button>
-                  </div>
-                  <LikeButton track={track} className="pl-btn" />
-                </header>
                 <div className="desktop-player-actions">
                   <TrackActions track={track} className="icon-button" />
                   <button className="icon-button" aria-label={t('equalizer')} onClick={() => open({ type: 'equalizer' })}><PlayerActionIcon src={equalizerIcon} /></button>
                   <DownloadTrack track={track} icon={downloadIcon} />
                   <button className="icon-button" aria-label={t('share')} onClick={() => shareTrack(track, t('copied'))}><PlayerActionIcon src={shareIcon} /></button>
                 </div>
+              </section>
+
+              <section className="desktop-player-details">
                 <div className="desktop-player-panel">
                   <Segmented value={desktopPanel} onChange={setDesktopPanel} options={[
                     { value: 'queue', label: t('queue') },

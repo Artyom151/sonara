@@ -1,0 +1,89 @@
+@import './pulse/sonara.css';
+:root{--pulse-bg:#0c0c0f;--pulse-surface:#19191d;--pulse-secondary:#b2b2ba;--pulse-edge:#333338}
+:root[data-theme=light]{--pulse-bg:#fafafa;--pulse-surface:#eeeef2;--pulse-secondary:#606068;--pulse-edge:#d6d6da}
+body .app,body .app *:not(svg):not(path),body button,body input,body textarea{font-family:'Sonara Pulse',sans-serif!important;letter-spacing:normal!important}
+body .app{--display-font:'Sonara Pulse';--bg:var(--pulse-bg);background:var(--pulse-bg)}
+.app .sonara-page,.app .screen.settings{background:var(--pulse-bg)}
+.app .sonara-page h1,.app .pl-title h1{font-size:clamp(28px,8vw,36px);font-weight:900;line-height:1.13}
+.app .sonara-page h2,.app .content-heading h2{font-size:23px;font-weight:900}
+.app .track-title,.app .mini-open b,.app .library-meta b{font-size:16px;font-weight:700}
+.app .track-sub,.app .mini-open small{font-size:14px;color:var(--pulse-secondary)}
+.app .track-row{min-height:74px}
+.app .filter-chip,.app .catalog-field{border:1px solid var(--pulse-edge);border-radius:999px}
+.app .catalog-field{background:var(--pulse-surface);height:56px}
+.app .filter-chip[aria-pressed=false]{background:transparent;color:var(--pulse-secondary)}
+.app .library-cover{background:none;border-radius:0;width:28px;height:40px}
+.app .library-row:has(img) .library-cover{width:50px;height:50px}
+.app .pulse-head{display:grid;grid-template-columns:42px 1fr 42px;align-items:center;margin-bottom:32px;height:44px}
+.app .pulse-head .wordmark{justify-self:center;display:block;font-size:25px;font-weight:900;margin:0;padding:0}
+.pulse-head .sonara-logo,.app .dock-artwork,.app .home-hero:before,.app .home-hero:after{display:none!important}
+.app .pulse-head button,.app .content-heading button{background:none;box-shadow:none;border:0}
+.app .home-page,.app .fullplayer{background:linear-gradient(145deg,color-mix(in srgb,var(--pulse-bg),#aaa 23%),var(--pulse-bg) 68%)!important}
+.app .home-hero{background:none!important;padding:0!important;margin:0!important;min-height:0;display:block}
+.app .home-hero h1{margin:0 0 8px;max-width:none;color:inherit}
+.app .home-hero .wave-card{display:block;background:transparent;padding:0;margin:0 auto 30px;height:auto;min-height:0}
+.app .wave-card-details strong{color:var(--pulse-secondary);font-size:17px;font-weight:500}
+.pulse-orbit{position:relative;width:min(100%,390px);aspect-ratio:1;margin:24px auto}
+.app .pulse-orbit button{position:absolute;width:22%;height:auto;aspect-ratio:1;transform:translate(-50%,-50%);padding:0}
+.app .pulse-orbit button.wave-hero-play{top:50%;left:50%;width:24%;min-width:0;background:#fafafa;color:#0c0c0f;border-radius:50%;display:grid;place-items:center}
+.pulse-orbit img,.pulse-orbit .art-fallback,.pulse-picker img,.pulse-picker .art-fallback{width:100%;aspect-ratio:1;object-fit:cover}
+.app .bottom-dock{width:100%!important;padding:0 0 env(safe-area-inset-bottom)!important;gap:0;background:color-mix(in srgb,var(--pulse-bg),#888 6%);border-top:1px solid var(--pulse-edge)}
+.app .bottom-dock :is(.bottom-navigation,.mini-player){border-radius:0!important;box-shadow:none!important;border:none!important;background:transparent!important;backdrop-filter:none}
+.app .bottom-dock .mini-player{height:74px;padding:8px 20px;position:relative}
+.app .bottom-dock .mini-line{display:block;position:absolute;left:6%;right:6%;bottom:0;height:2px;background:var(--pulse-edge)}
+.app .mini-line i{display:block;width:100%;height:100%;background:currentColor;transform-origin:left}
+.app .bottom-navigation{height:64px}
+.app .pulse-menu>button{display:flex;width:100%;align-items:center;gap:18px;text-align:left;min-height:62px;font-size:17px}
+.app .pulse-menu .pulse-user{padding:18px;background:var(--pulse-surface);border-radius:26px;margin:32px 0 20px;font-size:22px;font-weight:700}
+.pulse-user span{flex:1}.pulse-user small{display:block;font-size:14px;color:var(--pulse-secondary)}
+.pulse-picker h1{margin:32px 0 10px}.pulse-picker p{color:var(--pulse-secondary)}
+.pulse-picker>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(27%,130px),1fr));gap:26px 15px;margin:34px 0}
+.pulse-picker>div button{position:relative;overflow-wrap:anywhere;font-size:14px}
+.pulse-picker :is(img,.art-fallback){display:block;margin-bottom:12px}
+.pulse-picker i{position:absolute;right:2px;top:60%;background:white;color:black;border-radius:50%;padding:5px}
+.pulse-save{position:sticky;bottom:10px;width:100%;padding:20px;background:#fafafa;color:#09090b;border-radius:99px;font-weight:700}
+.app .pl-bar :is(.pl-transport,.player-tools){border:1px solid var(--pulse-edge);border-radius:28px;padding:10px;background:color-mix(in srgb,var(--pulse-bg),#888 4%)}
+.app .pl-bar .pl-play{border-radius:19px;width:56px;height:56px}
+.app .pl-title .marquee{font-size:32px;font-weight:900}
+.app .pl-stage.view-cover{overflow:visible;border-radius:0;background:none;box-shadow:none}
+.app .pl-stage.view-cover .pl-art{scale:.85}
+.app .pl-stage.view-cover:before,.app .pl-stage.view-cover:after{content:'';position:absolute;inset:0;background:var(--pulse-secondary);opacity:.65;pointer-events:none}
+.app .pl-stage.view-cover:after{scale:.94;opacity:.95}
+.app .desktop-player-panel,.app .sheet,.app .modal{background:var(--pulse-surface);border-radius:26px}
+@media(min-width:960px){.app .pulse-head{display:none}.app .bottom-dock{max-width:760px}.app .home-hero h1,.app .wave-card-details{text-align:center}.app .wave-card-details{margin:auto;display:block}.app .pulse-menu>button{max-width:720px}.app .pulse-menu{padding-inline:max(40px,calc(50% - 360px))}}
+.app :is(.pulse-orbit,.pulse-picker) :is(img,.art-fallback),.app :is(.track-art,.mini-open>img,.mini-open>.art-fallback,.pl-stage.view-cover .pl-art,.track-card>img,.pl-upnext-row img){mask:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="black" d="M99.70 50.00 L99.53 51.95 L99.03 53.86 L98.25 55.71 L97.25 57.48 L96.10 59.17 L94.89 60.78 L93.71 62.33 L92.62 63.85 L91.69 65.38 L90.93 66.95 L90.35 68.60 L89.93 70.35 L89.62 72.19 L89.36 74.12 L89.08 76.11 L88.70 78.12 L88.16 80.08 L87.40 81.94 L86.40 83.65 L85.14 85.14 L83.65 86.40 L81.94 87.40 L80.08 88.16 L78.12 88.70 L76.11 89.08 L74.12 89.36 L72.19 89.62 L70.35 89.93 L68.60 90.35 L66.95 90.93 L65.38 91.69 L63.85 92.62 L62.33 93.71 L60.78 94.89 L59.17 96.10 L57.48 97.25 L55.71 98.25 L53.86 99.03 L51.95 99.53 L50.00 99.70 L48.05 99.53 L46.14 99.03 L44.29 98.25 L42.52 97.25 L40.83 96.10 L39.22 94.89 L37.67 93.71 L36.15 92.62 L34.62 91.69 L33.05 90.93 L31.40 90.35 L29.65 89.93 L27.81 89.62 L25.88 89.36 L23.89 89.08 L21.88 88.70 L19.92 88.16 L18.06 87.40 L16.35 86.40 L14.86 85.14 L13.60 83.65 L12.60 81.94 L11.84 80.08 L11.30 78.12 L10.92 76.11 L10.64 74.12 L10.38 72.19 L10.07 70.35 L9.65 68.60 L9.07 66.95 L8.31 65.38 L7.38 63.85 L6.29 62.33 L5.11 60.78 L3.90 59.17 L2.75 57.48 L1.75 55.71 L0.97 53.86 L0.47 51.95 L0.30 50.00 L0.47 48.05 L0.97 46.14 L1.75 44.29 L2.75 42.52 L3.90 40.83 L5.11 39.22 L6.29 37.67 L7.38 36.15 L8.31 34.62 L9.07 33.05 L9.65 31.40 L10.07 29.65 L10.38 27.81 L10.64 25.88 L10.92 23.89 L11.30 21.88 L11.84 19.92 L12.60 18.06 L13.60 16.35 L14.86 14.86 L16.35 13.60 L18.06 12.60 L19.92 11.84 L21.88 11.30 L23.89 10.92 L25.88 10.64 L27.81 10.38 L29.65 10.07 L31.40 9.65 L33.05 9.07 L34.62 8.31 L36.15 7.38 L37.67 6.29 L39.22 5.11 L40.83 3.90 L42.52 2.75 L44.29 1.75 L46.14 0.97 L48.05 0.47 L50.00 0.30 L51.95 0.47 L53.86 0.97 L55.71 1.75 L57.48 2.75 L59.17 3.90 L60.78 5.11 L62.33 6.29 L63.85 7.38 L65.38 8.31 L66.95 9.07 L68.60 9.65 L70.35 10.07 L72.19 10.38 L74.12 10.64 L76.11 10.92 L78.12 11.30 L80.08 11.84 L81.94 12.60 L83.65 13.60 L85.14 14.86 L86.40 16.35 L87.40 18.06 L88.16 19.92 L88.70 21.88 L89.08 23.89 L89.36 25.88 L89.62 27.81 L89.93 29.65 L90.35 31.40 L90.93 33.05 L91.69 34.62 L92.62 36.15 L93.71 37.67 L94.89 39.22 L96.10 40.83 L97.25 42.52 L98.25 44.29 L99.03 46.14 L99.53 48.05Z"/></svg>') center/contain no-repeat}
+.app .pl-stage.view-cover:before,.app .pl-stage.view-cover:after{mask:url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path fill="none" stroke="black" stroke-width=".34" d="M99.70 50.00 L99.53 51.95 L99.03 53.86 L98.25 55.71 L97.25 57.48 L96.10 59.17 L94.89 60.78 L93.71 62.33 L92.62 63.85 L91.69 65.38 L90.93 66.95 L90.35 68.60 L89.93 70.35 L89.62 72.19 L89.36 74.12 L89.08 76.11 L88.70 78.12 L88.16 80.08 L87.40 81.94 L86.40 83.65 L85.14 85.14 L83.65 86.40 L81.94 87.40 L80.08 88.16 L78.12 88.70 L76.11 89.08 L74.12 89.36 L72.19 89.62 L70.35 89.93 L68.60 90.35 L66.95 90.93 L65.38 91.69 L63.85 92.62 L62.33 93.71 L60.78 94.89 L59.17 96.10 L57.48 97.25 L55.71 98.25 L53.86 99.03 L51.95 99.53 L50.00 99.70 L48.05 99.53 L46.14 99.03 L44.29 98.25 L42.52 97.25 L40.83 96.10 L39.22 94.89 L37.67 93.71 L36.15 92.62 L34.62 91.69 L33.05 90.93 L31.40 90.35 L29.65 89.93 L27.81 89.62 L25.88 89.36 L23.89 89.08 L21.88 88.70 L19.92 88.16 L18.06 87.40 L16.35 86.40 L14.86 85.14 L13.60 83.65 L12.60 81.94 L11.84 80.08 L11.30 78.12 L10.92 76.11 L10.64 74.12 L10.38 72.19 L10.07 70.35 L9.65 68.60 L9.07 66.95 L8.31 65.38 L7.38 63.85 L6.29 62.33 L5.11 60.78 L3.90 59.17 L2.75 57.48 L1.75 55.71 L0.97 53.86 L0.47 51.95 L0.30 50.00 L0.47 48.05 L0.97 46.14 L1.75 44.29 L2.75 42.52 L3.90 40.83 L5.11 39.22 L6.29 37.67 L7.38 36.15 L8.31 34.62 L9.07 33.05 L9.65 31.40 L10.07 29.65 L10.38 27.81 L10.64 25.88 L10.92 23.89 L11.30 21.88 L11.84 19.92 L12.60 18.06 L13.60 16.35 L14.86 14.86 L16.35 13.60 L18.06 12.60 L19.92 11.84 L21.88 11.30 L23.89 10.92 L25.88 10.64 L27.81 10.38 L29.65 10.07 L31.40 9.65 L33.05 9.07 L34.62 8.31 L36.15 7.38 L37.67 6.29 L39.22 5.11 L40.83 3.90 L42.52 2.75 L44.29 1.75 L46.14 0.97 L48.05 0.47 L50.00 0.30 L51.95 0.47 L53.86 0.97 L55.71 1.75 L57.48 2.75 L59.17 3.90 L60.78 5.11 L62.33 6.29 L63.85 7.38 L65.38 8.31 L66.95 9.07 L68.60 9.65 L70.35 10.07 L72.19 10.38 L74.12 10.64 L76.11 10.92 L78.12 11.30 L80.08 11.84 L81.94 12.60 L83.65 13.60 L85.14 14.86 L86.40 16.35 L87.40 18.06 L88.16 19.92 L88.70 21.88 L89.08 23.89 L89.36 25.88 L89.62 27.81 L89.93 29.65 L90.35 31.40 L90.93 33.05 L91.69 34.62 L92.62 36.15 L93.71 37.67 L94.89 39.22 L96.10 40.83 L97.25 42.52 L98.25 44.29 L99.03 46.14 L99.53 48.05Z"/></svg>') center/contain no-repeat}
+.app .pl-stage.view-cover::before,.app .pl-stage.view-cover::after{display:block!important;z-index:2}
+.app .pl-stage.view-cover::after{transform:scale(.94);scale:1}
+.app .pulse-sidebar{display:flex;flex-direction:column;align-items:stretch;gap:14px;background:var(--pulse-bg);padding:24px;border-radius:26px}
+.app .pulse-sidebar button{display:flex;gap:14px;align-items:center;text-align:left;justify-content:start;padding-block:12px;color:inherit;font-size:16px}
+.app .pulse-sidebar .wordmark{font-size:30px;font-weight:900;margin-bottom:26px}
+.pulse-sidebar .sonara-logo{display:none}
+.app.desk .desktop-player-layout{grid-template-columns:clamp(190px,17vw,265px) minmax(0,1.08fr) minmax(0,1fr);width:min(100%,1520px);gap:3vw}
+.app.desk .desktop-player-deck{gap:12px}
+.app.desk .desktop-fullplayer .pl-stage{width:min(98%,max(165px,calc(100dvh - 402px)),520px);box-shadow:none;background:none}
+.app .desktop-player-track,.app .desktop-player-actions{width:100%}
+.app .desktop-player-actions{border-radius:24px;padding:8px 12px;border:1px solid var(--pulse-edge);justify-content:space-between}
+.app .desktop-player-details{grid-template-rows:minmax(0,1fr)}
+.app .desktop-player-panel{padding:22px;border:1px solid var(--pulse-edge);background:var(--pulse-bg)}
+.app .desktop-player-panel .pl-upnext-row{min-height:74px;font-size:17px}
+.app .pulse-current{border-bottom:1px solid var(--pulse-edge);padding-bottom:18px;margin-bottom:12px}
+.app .desktop-player-transport .pl-transport{justify-content:space-around;gap:0}
+.app .library-page section h2{margin-block:24px}
+.app .phone-player .now-playing strong{font-weight:700;font-size:15px}
+.app .phone-player .now-playing small{font-size:14px}
+.app .phone-player .pl-meta .pl-sub{font-size:17px}
+.app .phone-player .pl-meta .pl-title{font-size:32px;font-weight:900}
+@media(min-width:960px) and (max-height:680px){.app .desktop-player-layout{min-height:540px}}
+.app .group,.app .sheet-body .group,.app .settings .group{background:var(--pulse-surface);box-shadow:none;border:0;border-radius:22px}
+.app .cell{min-height:54px;font-size:15px}
+.app .cell-icon{background:transparent!important;color:inherit}
+.app .group-label{font-size:17px;font-weight:700;text-transform:none}
+.app .catalog-results .pulse-types{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:8px;margin:18px 0}
+.pulse-types button{flex:none}
+.app .pulse-empty{position:absolute;inset:6%;border-radius:50%;border:1px solid var(--pulse-edge);background:repeating-radial-gradient(circle,transparent 0 11px,#8882 12px 13px)}
+.app .pulse-orbit .wave-hero-play{z-index:1}
+.app .phone-player .pl-meta .pl-sub{font-weight:500;color:var(--pulse-secondary)}
+.app .desktop-fullplayer .pl-stage.view-cover{max-width:100%}
+.app .desktop-player-panel .pl-upnext-row small{color:var(--pulse-secondary);font-size:14px}
+.app .pulse-picker .catalog-field{display:block;width:100%;margin-top:24px;padding:0 20px;color:inherit;font-size:16px}

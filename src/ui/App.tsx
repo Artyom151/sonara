@@ -1,3 +1,4 @@
+import { ArtistPicker, Menu } from './screens/Pulse';
 import { App as CapApp } from '@capacitor/app';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import { useCallback, useEffect, useState } from 'react';
@@ -34,11 +35,13 @@ const ROOTS: Record<Tab, () => React.ReactNode> = {
   home: () => <Home />,
   search: () => <Search />,
   likes: () => <Likes />,
-  profile: () => <Profile />,
+  profile: () => <Menu />,
 };
 
 function RouteScreen({ r }: { r: Route }) {
   switch (r.name) {
+    case 'account': return <Profile />;
+    case 'preferences': return <ArtistPicker />;
     case 'settings':
       return <Settings section={r.section} />;
     case 'wave':

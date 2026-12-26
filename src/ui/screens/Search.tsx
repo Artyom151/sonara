@@ -1,3 +1,4 @@
+import { PulseHeader } from './Pulse';
 import { useEffect, useState } from 'react';
 import { api } from '../../core';
 import type { Playlist, SearchResult, Source } from '../../core/types';
@@ -17,6 +18,7 @@ const SC_URL = /soundcloud\.com\/[^/]+\/sets\/|soundcloud\.com\/discover\/sets\/
 export function Search() {
   const ru = useLang() === 'ru';
   const t = useT();
+  const [kind,setKind] = useState('all');
   const [q, setQ] = useState('');
   const [source, setSource] = useState<'all' | Source>('all');
   const [result, setResult] = useState<SearchResult | null>(null);
@@ -32,6 +34,7 @@ export function Search() {
   };
 
   useEffect(() => {
+    setKind('all');
     setResult(null);
     setError(null);
     setLoading(!!query);
@@ -65,7 +68,7 @@ export function Search() {
     {items.map((p) => <LibraryRow key={p.key} title={p.title} sub={p.subtitle} art={<Art src={p.artwork} seed={p.key} />} onClick={() => playlist(p)} />)}
   </section>;
   return (
-    <div className="screen sonara-page catalog-search">
+    <div className="screen sonara-page catalog-search"><PulseHeader/>
       <h1>{t('search')}</h1>
       <form className="catalog-field" role="search" onSubmit={(event) => {
         event.preventDefault();
@@ -84,13 +87,18 @@ export function Search() {
         {loading && <div className="loading-rows" aria-busy="true"><i /><i /><i /></div>}
         {error && <div className="page-state" role="alert"><p>{error}</p><button className="filter-chip" onClick={() => retry(attempt + 1)}>{t('retry')}</button></div>}
         {result && <div className="catalog-results" onClick={commit}>
-          {!!result.tracks.length && <section><h2>{t('songs')}</h2><TrackList tracks={result.tracks} context={{ title: query }} meta="duration" /></section>}
-          {!!result.artists?.length && <section><h2>{ru ? 'Артисты' : 'Artists'}</h2>
+          <div className="filter-list pulse-types">
+            {Object.entries({all:t('all'),tracks:t('songs'),albums:ru?'Альбомы':'Albums',artists:ru?'Артисты':'Artists',playlists:t('playlists')}).map(([id,label])=>
+              <button key={id} className="filter-chip" aria-pressed={kind===id} onClick={()=>setKind(id)}>{label}</button>)}
+          </div>
+          {kind!=='all' && !result[kind as 'tracks'|'artists'|'albums'|'playlists']?.length && <p className="page-state">{t('noResults')}</p>}
+          {(kind==='tracks'||kind==='all') && !!result.tracks.length && <section><h2>{t('songs')}</h2><TrackList tracks={result.tracks} context={{ title: query }} meta="duration" /></section>}
+          {(kind==='artists'||kind==='all') && !!result.artists?.length && <section><h2>{ru ? 'Артисты' : 'Artists'}</h2>
             {result.artists.map((artist) => <LibraryRow key={artist.id} title={artist.name} art={<Art src={artist.picture} seed={artist.id} />} onClick={() => push({ name: 'artist', artistName: artist.name, id: artist.id, source: artist.source })} />)}
           </section>}
-          {releaseRows(result.albums ?? [], ru ? 'Альбомы' : 'Albums')}
-          {releaseRows(result.playlists, t('playlists'))}
-          {!(result.tracks.length || result.playlists.length || result.albums?.length || result.artists?.length) && <p className="page-state">{t('noResults')}</p>}
+          {(kind==='albums'||kind==='all') && releaseRows(result.albums ?? [], ru ? 'Альбомы' : 'Albums')}
+          {(kind==='playlists'||kind==='all') && releaseRows(result.playlists, t('playlists'))}
+          {kind==='all' && !(result.tracks.length || result.playlists.length || result.albums?.length || result.artists?.length) && <p className="page-state">{t('noResults')}</p>}
         </div>}
       </> : <>
         <section>

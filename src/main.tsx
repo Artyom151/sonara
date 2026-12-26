@@ -13,6 +13,7 @@ import './styles/matte.css';
 import './styles/collection-refresh.css';
 import './styles/light.css';
 import './styles/wide-layout.css';
+import './styles/pulse.css';
 import './player/engine';
 import './player/equalizer';
 import './platform/dpi';

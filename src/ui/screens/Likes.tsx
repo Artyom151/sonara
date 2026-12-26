@@ -1,3 +1,6 @@
+import { useStats } from '../../store/stats';
+import { TrackList } from '../components/TrackRow';
+import { PulseHeader } from './Pulse';
 import { useState, type ReactNode } from 'react';
 import { useOffline } from '../../player/offline';
 import { useLibrary } from '../../store/library';
@@ -6,7 +9,7 @@ import { Art } from '../components/controls';
 import { useLibraryLabel } from '../components/Navigation';
 import { PlaylistCover } from '../components/MixCover';
 import { useLang, useT } from '../i18n';
-import { IconChevronRight, IconDownload, IconHeart, IconLink, IconPlus, IconSearch } from '../icons';
+import { IconQueue, IconChevronRight, IconDownload, IconHeart, IconLink, IconPlus, IconSearch } from '../icons';
 import { goToArtist } from '../artists';
 
 export function LibraryRow({ art, title, sub, onClick, action }: { art: ReactNode; title: string; sub?: string; onClick: () => void; action?: ReactNode }) {
@@ -22,6 +25,10 @@ export function Likes() {
   const t = useT();
   const ru = useLang() === 'ru';
   const title = useLibraryLabel();
+  const plays = useStats(s=>s.timedPlays);
+  const counts = new Map<string,number>();
+  for(const {track} of plays) counts.set(track.key,(counts.get(track.key)??0)+1);
+  const repeated = [...new Map(plays.map(p=>[p.track.key,p.track])).values()].filter(t=>counts.get(t.key)!>1).sort((a,b)=>counts.get(b.key)!-counts.get(a.key)!).slice(0,8);
   const likes = useLibrary((s) => s.likes);
   const playlists = useLibrary((s) => s.playlists);
   const saved = useLibrary((s) => s.savedPlaylists);
@@ -42,7 +49,7 @@ export function Likes() {
   const remote = ordered(saved.filter((p) => p.source !== 'local' && p.id.startsWith('album:') === (tab === 'albums')), (p) => p.title);
   const artists = tab === 'artists' ? ordered([...new Map(likes.map((track) => [track.artist, track])).values()], (track) => track.artist) : [];
   return (
-    <div className="screen sonara-page library-page">
+    <div className="screen sonara-page library-page"><PulseHeader/>
       <header className="page-toolbar">
         <h1>{title}</h1>
         <div className="toolbar-actions">
@@ -62,12 +69,14 @@ export function Likes() {
         {tab === 'playlists' && <>
           {match(t('likedSongs')) && <LibraryRow art={<IconHeart size={23} filled />} title={t('likedSongs')} sub={`${likes.length} ${t('tracks')}`} onClick={() => push({ name: 'liked' })} />}
           {match(t('downloads')) && <LibraryRow art={<IconDownload size={22} />} title={t('downloads')} sub={`${downloads} ${t('tracks')}`} onClick={() => push({ name: 'downloads' })} />}
+          <LibraryRow art={<IconQueue size={22}/>} title={t('recentlyPlayed')} onClick={()=>push({name:'recent'})}/>
           {local.map((p) => <LibraryRow key={p.id} art={<PlaylistCover p={p} />} title={p.title} sub={`${p.tracks.length} ${t('tracks')}`} onClick={() => push({ name: 'local', id: p.id })} />)}
         </>}
         {tab !== 'artists' && remote.map((p) => <LibraryRow key={p.key} art={<Art src={p.artwork} seed={p.key} />} title={p.title} sub={p.subtitle || `${p.trackCount} ${t('tracks')}`} onClick={() => { if (p.source !== 'local') push({ name: 'playlist', source: p.source, id: p.id, title: p.title, artwork: p.artwork, preview: p }); }} />)}
         {artists.map((track) => <LibraryRow key={track.artist} art={<Art src={track.artwork} seed={track.key} />} title={track.artist} onClick={() => goToArtist(track)} />)}
         {tab !== 'playlists' && !remote.length && !artists.length && <p className="page-state">{query ? t('noResults') : tab === 'albums' ? (ru ? 'Нет сохранённых альбомов' : 'No saved albums') : (ru ? 'Добавьте треки в избранное, чтобы увидеть исполнителей' : 'Like tracks to see their artists here')}</p>}
       </section>
+      {tab==='playlists' && !query && repeated.length>0 && <section><h2>{ru?'На повторе':'On repeat'}</h2><TrackList tracks={repeated} context={{title:ru?'На повторе':'On repeat'}}/></section>}
     </div>
   );
 }

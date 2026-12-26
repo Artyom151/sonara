@@ -1,10 +1,12 @@
+import { previousPicks, rememberPicks } from './preferences';
+import { isBlocked } from './waveMood';
 import type { Track } from '../core/types';
 import { useLibrary } from '../store/library';
 import { usePlayer } from '../store/player';
 import { useSettings } from '../store/settings';
 import { pushNotice, tr } from '../store/islandNotice';
 import { collect } from './similar';
-import { features, makeCtx, mix, pick, type Profile } from './taste';
+import { strongTasteMatch, dedupeKey, features, makeCtx, mix, pick, type Profile } from './taste';
 
 /**
  * Automatic continuation: when the last track of a queue starts playing, similar tracks are chosen
@@ -48,11 +50,12 @@ export function continueQueue(): Promise<number> {
     const queueKeys = new Set(current.queue.map((track) => track.key));
     const dislikes = new Set(useLibrary.getState().dislikes);
     const sources = useSettings.getState().sources;
-    const recent = new Set(lib.recent.slice(0, 25).map((t) => t.key));
-    const pool = candidates.filter((c) => !queueKeys.has(c.track.key) && !dislikes.has(c.track.key) && !recent.has(c.track.key) && sources[c.track.source] !== false);
+    const recent = new Set([...previousPicks(), ...current.queue.map(dedupeKey), ...lib.recent.slice(0,50).map(dedupeKey)]);
+    const pool = candidates.filter((c) => !queueKeys.has(c.track.key) && !dislikes.has(c.track.key) && !recent.has(dedupeKey(c.track)) && !isBlocked(c.track,useSettings.getState().waveBlocked) && sources[c.track.source] !== false);
     const ctx = makeCtx(played, profile, played.slice(0, 5).map((t) => t.artist.toLowerCase().trim()));
-    const chosen = pick(pool, ctx, BATCH).map((c) => c.track);
+    const chosen = pick(pool.filter(c=>strongTasteMatch(c,ctx)), ctx, BATCH).map((c) => c.track);
     if (chosen.length) {
+      rememberPicks(chosen);
       usePlayer.getState().addToQueue(chosen);
       pushNotice({ kind: 'queue', text: tr(`${chosen.length} similar tracks added`, `Добавлено похожих: ${chosen.length}`), detail: cur.title });
     }
