@@ -1679,6 +1679,71 @@ body .app {
   font-weight: 700;
 }
 
+.survey-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--pulse-surface);
+  border: 1px solid var(--pulse-edge);
+}
+
+.survey-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--pulse-secondary);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.survey-tab[aria-selected='true'] {
+  background: var(--pulse-ink);
+  color: var(--pulse-on-ink);
+}
+
+.survey-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--pulse-ink);
+  color: var(--pulse-on-ink);
+  font-style: normal;
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.survey-tab[aria-selected='true'] .survey-tab-count {
+  background: var(--pulse-on-ink);
+  color: var(--pulse-ink);
+}
+
+.survey-hint {
+  margin: -3px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--pulse-secondary);
+}
+
+.survey-counter {
+  margin-top: -4px;
+  text-align: right;
+  font-size: 11px;
+  color: var(--pulse-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
 .survey-chips {
   display: flex;
   flex-wrap: wrap;
