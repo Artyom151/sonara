@@ -5,6 +5,15 @@ Russian version: [CHANGELOG_ru.md](CHANGELOG_ru.md).
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-26
+
+### Added
+- **Redesigned community survey around feature wishes**: three tabs to add, remove or change existing Sonara features, selectable feature chips for remove/change, optional notes up to 500 characters, and restored favourite music source and country questions.
+- **Supabase survey migrations** `0007_sonara_survey_wishes.sql` and `0008_restore_sonara_survey_source.sql`: new wish fields, updated `submit_sonara_survey()` RPC with source/country support, and expanded `get_sonara_stats()` aggregates for sources, countries and feature requests.
+
+### Changed
+- **Local developer dashboard** (`stats.html`, gitignored): refined layout with colored donut charts for music sources and countries, ranked remove/change feature bars, source/country filters and improved light/dark themes.
+
 ## [2.1.1] - 2026-12-26
 
 ### Changed
