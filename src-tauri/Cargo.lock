@@ -3677,7 +3677,7 @@ dependencies = [
 
 [[package]]
 name = "sonara"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "discord-rich-presence",
  "libloading",
