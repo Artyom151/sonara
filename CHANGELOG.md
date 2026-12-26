@@ -5,6 +5,12 @@ Russian version: [CHANGELOG_ru.md](CHANGELOG_ru.md).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-26
+
+### Changed
+- **Unified new logo across all platforms**: regenerated Android adaptive icons (`ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, `splash_icon.xml`) and legacy mipmap PNGs (`ic_launcher.png`, `ic_launcher_round.png`), iOS AppIcon and splash screens (`splash-2732x2732*.png`), desktop Tauri icons (`PNG`, `icon.ico`, `icon.icns`), Discord Rich Presence icon (`assets/discord-sonara.png`), and repository banner (`assets/banner.svg` / `assets/banner.png`) with the new twin-crescent four-point star emblem.
+- Bumped app version to `2.1.1` (`versionCode 2010199`) across web, desktop, Android, and iOS.
+
 ## [2.1.0] - 2026-12-26
 
 ### Added

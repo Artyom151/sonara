@@ -5,6 +5,12 @@ English version: [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-26
+
+### Изменено
+- **Новый логотип заменён на всех платформах**: перегенерированы адаптивные иконки Android (`ic_launcher_foreground.xml`, `ic_launcher_monochrome.xml`, `splash_icon.xml`) и mipmap PNG (`ic_launcher.png`, `ic_launcher_round.png`), иконка и splash-экраны iOS (`splash-2732x2732*.png`), иконки десктопного Tauri (`PNG`, `icon.ico`, `icon.icns`), иконка Discord Rich Presence (`assets/discord-sonara.png`) и баннер репозитория (`assets/banner.svg` / `assets/banner.png`) с новой эмблемой из двух дуг и четырёхлучевой звезды.
+- Версия приложения обновлена до `2.1.1` (`versionCode 2010199`) для web, desktop, Android и iOS.
+
 ## [2.1.0] - 2026-12-26
 
 ### Добавлено

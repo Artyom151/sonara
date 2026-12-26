@@ -1,11 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" font-family="Inter, system-ui, sans-serif">
+<defs>
+  <linearGradient id="banner-card" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#1b1c22"/>
+    <stop offset="1" stop-color="#09090c"/>
+  </linearGradient>
+</defs>
 <rect width="1280" height="640" fill="#0b0b0c"/>
-<g transform="translate(150 170) scale(3.2)">
-<rect width="108" height="108" rx="28" fill="#161618"/>
-<path d="M 74.67 46.48 A 22 22 0 1 1 61.52 33.33" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round"/>
-<circle cx="69.56" cy="38.44" r="4.5" fill="#fff"/>
+<g transform="translate(150 170) scale(2.777778)">
+  <rect width="108" height="108" rx="28" fill="url(#banner-card)"/>
+  <rect x="0.75" y="0.75" width="106.5" height="106.5" rx="27.25" fill="none" stroke="#ffffff" stroke-opacity="0.1" stroke-width="1.5"/>
+  <g transform="translate(20 20) scale(1.416667)">
+    <path d="M31.68 4.99A20.5 20.5 0 0 0 4.99 31.68A1.8 1.8 0 0 0 8.33 30.33C13.50 21.08 21.22 13.98 28.91 11.85A3.7 3.7 0 0 0 31.68 4.99Z" fill="#fff"/>
+    <path d="M31.68 4.99A20.5 20.5 0 0 0 4.99 31.68A1.8 1.8 0 0 0 8.33 30.33C13.50 21.08 21.22 13.98 28.91 11.85A3.7 3.7 0 0 0 31.68 4.99Z" transform="rotate(180 24 24)" fill="#fff"/>
+    <path d="M24 15.10C26.35 21.65 26.35 21.65 32.90 24C26.35 26.35 26.35 26.35 24 32.90C21.65 26.35 21.65 26.35 15.10 24C21.65 21.65 21.65 21.65 24 15.10Z" fill="#fff"/>
+  </g>
 </g>
-<text x="530" y="300" font-size="132" font-weight="800" letter-spacing="-4" fill="#ffffff">Sonara</text>
-<text x="536" y="370" font-size="34" font-weight="500" fill="#a1a1a6">Music from SoundCloud, YouTube and Deezer</text>
-<text x="536" y="420" font-size="26" font-weight="500" fill="#6e6e73">Liquid glass interface for phones and PC</text>
+<text x="512" y="302" font-size="132" font-weight="800" letter-spacing="-4" fill="#ffffff">Sonara</text>
+<text x="518" y="370" font-size="28" font-weight="500" fill="#a1a1a6">Music from SoundCloud, YouTube, Deezer &amp; Yandex</text>
+<text x="518" y="418" font-size="24" font-weight="500" fill="#6e6e73">Monochrome Pulse interface for phones and desktop</text>
 </svg>
