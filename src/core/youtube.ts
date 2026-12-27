@@ -95,9 +95,10 @@ export class YouTube {
     };
   };
 
-  async search(q: string, key?: string): Promise<Track[]> {
-    if (key) return this.searchData(q, key);
+  async search(q: string, key?: string, signal?: AbortSignal): Promise<Track[]> {
+    if (key) return this.searchData(q, key, signal);
     const yt = await this.client();
+    signal?.throwIfAborted();
     const r = await yt.search(q, { type: 'video' });
     return (r.results ?? [])
       .filter((x: any) => x.type === 'Video' && (x.duration?.seconds ?? 0) > 0 && x.duration.seconds < 1200)
@@ -105,8 +106,9 @@ export class YouTube {
       .filter(Boolean) as Track[];
   }
 
-  async searchPlaylists(q: string): Promise<Playlist[]> {
+  async searchPlaylists(q: string, signal?: AbortSignal): Promise<Playlist[]> {
     const yt = await this.client();
+    signal?.throwIfAborted();
     const r = await yt.search(q, { type: 'playlist' });
     return (r.results ?? [])
       .filter((x: any) => x.type === 'Playlist' || x.type === 'LockupView')
@@ -195,17 +197,17 @@ export class YouTube {
     };
   };
 
-  private async searchData(q: string, key: string): Promise<Track[]> {
+  private async searchData(q: string, key: string, signal?: AbortSignal): Promise<Track[]> {
     const s = await (
       await this.fetcher(
-        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=25&q=${encodeURIComponent(q)}&key=${key}`,
+        `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=25&q=${encodeURIComponent(q)}&key=${key}`, { signal },
       )
     ).json();
     if (s.error) throw new Error(s.error.message);
     const ids = (s.items ?? []).map((i: any) => i.id.videoId).join(',');
     if (!ids) return [];
     const v = await (
-      await this.fetcher(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id=${ids}&key=${key}`)
+      await this.fetcher(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&id=${ids}&key=${key}`, { signal })
     ).json();
     return (v.items ?? []).map(this.mapDataItem);
   }

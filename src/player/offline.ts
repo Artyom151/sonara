@@ -172,6 +172,7 @@ async function downloadOne(track: Track, generation: number) {
   };
   const info = await api.stream(track);
   if (!active()) return;
+  if (info.preview) throw new Error('Only a preview is available for this track');
   console.info(`[offline] ${track.source} ${info.kind} mime ${info.mime ?? 'none'} for ${track.title}`);
   const parts = await fetchStreamParts(info, setProgress, active);
   if (!active()) return;

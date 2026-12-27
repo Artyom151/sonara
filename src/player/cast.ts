@@ -36,6 +36,8 @@ export const useCast = create<CastStore>(() => ({ supported: isTauri || isAndroi
 
 export const isCasting = () => useCast.getState().connected !== null;
 let active = false;
+let mediaSessionId: number | null = null;
+let pendingPlayback: { playing: boolean; expiresAt: number } | null = null;
 export const hasCastOutput = () => isCasting() && active;
 
 interface LoadArgs {
@@ -51,7 +53,8 @@ interface LoadArgs {
 
 interface StatusEvent {
   state: string;
-  position?: number;
+  position?: number | null;
+  mediaSessionId?: number;
   duration?: number | null;
   idleReason?: string | null;
 }
@@ -120,6 +123,8 @@ export async function connect(device?: CastDevice): Promise<boolean> {
 export async function disconnect() {
   const was = useCast.getState().connected;
   active = false;
+  mediaSessionId = null;
+  pendingPlayback = null;
   useCast.setState({ connected: null, state: 'idle' });
   try {
     if (android) await android.disconnect();
@@ -152,11 +157,13 @@ export async function castTrack(track: Track, current: () => boolean): Promise<b
       artwork: track.artworkLarge ?? track.artwork,
       duration: track.duration || undefined,
       position: usePlayer.getState().position,
-      autoplay: usePlayer.getState().playing,
+      autoplay: false,
     };
+    let sessionId: number | null = null;
     if (android) await android.load(args);
-    else await invoke('cast_load', { args });
+    else sessionId = await invoke<number>('cast_load', { args });
     if (!valid()) return false;
+    mediaSessionId = sessionId;
     active = true;
     const { playing, position } = usePlayer.getState();
     useCast.setState({ state: playing ? 'playing' : 'paused' });
@@ -176,17 +183,23 @@ export async function castTrack(track: Track, current: () => boolean): Promise<b
 
 export const castSetPlaying = (on: boolean) => {
   if (!hasCastOutput()) return;
-  const p = android ? android.play({ on }) : invoke('cast_play', { on });
-  void p.catch(() => {});
+  const request = { playing: on, expiresAt: performance.now() + 5000 };
+  pendingPlayback = request;
+  const p = android ? android.play({ on }) : invoke('cast_play', { on, mediaSessionId });
+  void p.catch(() => {
+    if (pendingPlayback === request) pendingPlayback = null;
+  });
 };
 export function stopCastOutput() {
   castSetPlaying(false);
   active = false;
+  mediaSessionId = null;
+  pendingPlayback = null;
 }
 
 export const castSeek = (position: number) => {
   if (!hasCastOutput()) return;
-  void (android ? android.seek({ position }) : invoke('cast_seek', { position })).catch(() => {});
+  void (android ? android.seek({ position }) : invoke('cast_seek', { position, mediaSessionId })).catch(() => {});
 };
 export const castSetVolume = (volume: number) => {
   if (!hasCastOutput()) return;
@@ -196,26 +209,31 @@ export const castSetVolume = (volume: number) => {
 /* Receiver events */
 
 function onStatus(e: StatusEvent) {
-  if (!hasCastOutput()) return;
-  const state = (e.state === 'playing' || e.state === 'paused' || e.state === 'buffering' ? e.state : 'idle') as CastState;
+  if (!hasCastOutput() || (isTauri && e.mediaSessionId !== mediaSessionId)) return;
+  const state: CastState = e.state === 'loading' ? 'buffering'
+    : e.state === 'playing' || e.state === 'paused' || e.state === 'buffering' ? e.state : 'idle';
   useCast.setState({ state });
   const p = usePlayer.getState();
   const patch: Partial<{ position: number; duration: number; playing: boolean; loading: boolean }> = { loading: state === 'buffering' };
   if (typeof e.position === 'number' && state !== 'idle') patch.position = e.position;
   if (e.duration) patch.duration = e.duration;
-  if (state === 'playing' && !p.playing) patch.playing = true;
-  if (state === 'paused' && p.playing) patch.playing = false;
+  if (state === 'playing' || state === 'paused') {
+    const playing = state === 'playing';
+    if (pendingPlayback?.playing === playing || (pendingPlayback && performance.now() >= pendingPlayback.expiresAt)) {
+      pendingPlayback = null;
+    }
+    if (!pendingPlayback && playing !== p.playing) patch.playing = playing;
+  }
   if (Object.keys(patch).length) p.patch(patch);
   if (state === 'idle' && e.idleReason === 'finished') window.dispatchEvent(new Event('sonara-cast-finished'));
-  if (state === 'idle' && e.idleReason === 'error') {
-    pushNotice({ kind: 'warn', text: tr('The device cannot play this track', 'Устройство не может воспроизвести трек') });
-    p.next(true);
-  }
+  if (state === 'idle' && (e.idleReason === 'error' || e.idleReason === 'cancelled')) void disconnect();
 }
 
 function onClosed() {
   if (!isCasting()) return;
   active = false;
+  mediaSessionId = null;
+  pendingPlayback = null;
   useCast.setState({ connected: null, state: 'idle' });
   pushNotice({ kind: 'offline', text: tr('Cast connection lost', 'Связь с устройством потеряна') });
   window.dispatchEvent(new Event('sonara-cast-end'));
@@ -233,8 +251,12 @@ if (isTauri) {
 }
 
 // The device reports its position every few seconds: keep the progress bar moving in between.
+let lastTick = performance.now();
 setInterval(() => {
-  if (useCast.getState().state !== 'playing') return;
+  const now = performance.now();
+  const elapsed = (now - lastTick) / 1000;
+  lastTick = now;
+  if (!hasCastOutput() || useCast.getState().state !== 'playing') return;
   const p = usePlayer.getState();
-  if (p.playing) p.patch({ position: Math.min(p.duration || Infinity, p.position + 0.5) });
+  if (p.playing) p.patch({ position: Math.min(p.duration || Infinity, p.position + elapsed) });
 }, 500);

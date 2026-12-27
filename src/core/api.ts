@@ -7,10 +7,10 @@ import { Deezer } from './deezer';
 import { RecordingMatcher } from './match';
 import { YandexMusic } from './yandex';
 
-/** Optional tokens (VITE_YANDEX_MUSIC_TOKEN in .env). */
+/** Optional catalog credentials. */
 export interface SourceTokens {
   soundcloudImport?: () => string | undefined;
-  /** Full tracks and search: the token from Settings, else the one built into the app. */
+  /** Full tracks and search: the listener token on native platforms or a server credential on web. */
   yandex?: () => string | undefined;
   /** The listener's own token only (their personal library). */
   yandexOwn?: () => string | undefined;
@@ -168,14 +168,14 @@ export function createCoreApi(
       try {
         const s = await (m.source === 'youtube' ? yt.stream(m.id) : sc.stream(m));
         // SoundCloud answers label tracks with a 30-second preview: not a full copy.
-        if (/\/preview\//.test(s.url)) throw new Error('only a preview');
+        if (s.preview || /\/preview\//.test(s.url)) throw new Error('only a preview');
         return s;
       } catch (e) {
         console.warn(`[match] ${m.source} copy unplayable, trying the next: ${t.title}`, e);
         matcher.drop(t, m);
       }
     }
-    if (t.preview) return { url: t.preview, kind: 'progressive', mime: 'audio/mpeg' };
+    if (t.preview) return { url: t.preview, kind: 'progressive', mime: 'audio/mpeg', preview: true };
     throw new Error('No full recording of this track was found');
   };
   const lyricsCache = new LruMap<string, Promise<any>>(40);
@@ -221,24 +221,42 @@ export function createCoreApi(
       const useYt = (source === 'all' || source === 'youtube') && (opts.sources?.youtube ?? true);
       const useDz = (source === 'all' || source === 'deezer') && (opts.sources?.deezer ?? true);
       const useYm = (source === 'all' || source === 'yandex') && (opts.sources?.yandex ?? true);
+      opts.signal?.throwIfAborted();
+      const controller = new AbortController();
+      const { signal } = controller;
       const requests = [
-        useSc && (() => sc.search(q)),
-        useSc && (() => sc.searchPlaylists(q)),
-        useYt && (() => yt.search(q, opts.youtubeApiKey)),
-        useYt && (() => yt.searchPlaylists(q)),
-        useDz && (() => dz.search(q)),
-        useDz && (() => dz.searchPlaylists(q)),
-        useYm && (() => ym.search(q)),
-        useDz && (() => dz.searchAlbums(q)),
-        useDz && (() => dz.searchArtists(q)),
+        useSc && (() => sc.search(q, undefined, signal)),
+        useSc && (() => sc.searchPlaylists(q, undefined, signal)),
+        useYt && (() => yt.search(q, opts.youtubeApiKey, signal)),
+        useYt && (() => yt.searchPlaylists(q, signal)),
+        useDz && (() => dz.search(q, signal)),
+        useDz && (() => dz.searchPlaylists(q, signal)),
+        useYm && (() => ym.search(q, signal)),
+        useDz && (() => dz.searchAlbums(q, signal)),
+        useDz && (() => dz.searchArtists(q, signal)),
       ] as const;
-      const run = <T>(request: false | (() => Promise<T[]>)) =>
-        request ? withCatalogDeadline(request()) : Promise.resolve([]);
+      const cancel = () => controller.abort(opts.signal?.reason);
+      opts.signal?.addEventListener('abort', cancel, { once: true });
+      const timer = setTimeout(() => controller.abort(new Error('Music catalog request timed out')), 8000);
+      let notifyAbort: (() => void) | undefined;
+      const cancelled = new Promise<void>((resolve) => {
+        notifyAbort = () => resolve();
+        signal.addEventListener('abort', notifyAbort, { once: true });
+      });
+      const run = async <T>(request: false | (() => Promise<T[]>)) =>
+        request ? Promise.race([request(), cancelled.then(() => { throw signal.reason; })]) : [];
       const [st, sp, yv, yp, dt, dp, ymt, albums, artists] = await Promise.allSettled([
-        run(requests[0]), run(requests[1]), run(requests[2]),
-        run(requests[3]), run(requests[4]), run(requests[5]),
-        run(requests[6]), run(requests[7]), run(requests[8]),
-      ]);
+        run(requests[0]), run(requests[1]),
+        run(requests[2]), run(requests[3]),
+        run(requests[4]), run(requests[5]),
+        run(requests[6]), run(requests[7]),
+        run(requests[8]),
+      ]).finally(() => {
+        clearTimeout(timer);
+        opts.signal?.removeEventListener('abort', cancel);
+        if (notifyAbort) signal.removeEventListener('abort', notifyAbort);
+      });
+      opts.signal?.throwIfAborted();
       const results = [st, sp, yv, yp, dt, dp, ymt, albums, artists];
       const firstError = results.find((result) => result.status === 'rejected');
       const anyAvailable = results.some((result, index) => requests[index] && result.status === 'fulfilled');

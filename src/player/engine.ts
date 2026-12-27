@@ -27,10 +27,18 @@ void initOffline();
 audio.preload = 'auto';
 
 let hls: Hls | null = null;
+let hlsStartup: ReturnType<typeof setTimeout> | undefined;
+let pendingSeek: { token: number; position: number } | null = null;
 let loadedKey: string | null = null;
 let loadToken = 0;
 let loadingToken: number | null = null;
 let speedToken = 0;
+let speedAbort: AbortController | null = null;
+function invalidateSpeed() {
+  speedAbort?.abort();
+  speedAbort = null;
+  return ++speedToken;
+}
 let bufferingKey: string | null = null;
 let elementToken = -1;
 const isCurrentLoad = (token: number, key: string) =>
@@ -42,6 +50,7 @@ let localKey: string | null = null;
 let switching = false;
 
 const resetSource = () => {
+  clearTimeout(hlsStartup);
   hls?.destroy();
   hls = null;
   const old = blobUrl;
@@ -80,9 +89,31 @@ async function attach(url: string, kind: 'progressive' | 'hls', token: number, o
   // Android's WebView claims native HLS but its media player cannot open SoundCloud's signed playlists
   // (FileNotFoundException: No content provider): those go through hls.js there.
   if (HlsCtor) {
-    hls = new HlsCtor({ enableWorker: true });
-    hls.loadSource(url);
-    hls.attachMedia(audio);
+    const instance = new HlsCtor({ enableWorker: true });
+    hls = instance;
+    const fail = (message: string) => {
+      if (token !== loadToken || hls !== instance) return;
+      const track = usePlayer.getState().current();
+      if (!track) return;
+      elementToken = -1;
+      resetSource();
+      if (localKey === track.key) brokenDownload(track, usePlayer.getState().position, new Error(message));
+      else void onUnavailable(track, new Error(message));
+    };
+    instance.on(HlsCtor.Events.ERROR, (_event, data) => {
+      if (data.fatal) fail(data.details);
+    });
+    hlsStartup = setTimeout(() => fail('HLS manifest timed out'), 20_000);
+    instance.once(HlsCtor.Events.MANIFEST_PARSED, () => {
+      clearTimeout(hlsStartup);
+      if (usePlayer.getState().playing && !speedByBuffer()) {
+        hlsStartup = setTimeout(() => {
+          if (usePlayer.getState().playing && audio.readyState < 3) fail('HLS audio startup timed out');
+        }, 20_000);
+      }
+    });
+    instance.loadSource(url);
+    instance.attachMedia(audio);
     return;
   }
   console.info(`[player] attach ${kind} ${url.slice(0, 24)}… token ${loadToken}`);
@@ -113,7 +144,7 @@ window.addEventListener('sonara-cast-end', () => {
   const cur = st.current();
   if (!cur) return;
   ++loadToken;
-  ++speedToken;
+  invalidateSpeed();
   bufferingKey = null;
   loadingToken = null;
   loadedKey = null; // force a reload of the source on this device
@@ -126,7 +157,7 @@ const alternates = new Map<string, Track>();
 async function load(track: Track, startAt = 0, sourceTrack = alternates.get(track.key) ?? track) {
   const token = ++loadToken;
   loadingToken = token;
-  ++speedToken;
+  invalidateSpeed();
   bufferingKey = null;
   rateEngine.stop();
   quiet();
@@ -192,7 +223,7 @@ function brokenDownload(track: Track, startAt: number, e: Error) {
 }
 
 async function playSafe(track: Track, url: string, token: number) {
-  const shouldPlay = () => token === loadToken && usePlayer.getState().playing;
+  const shouldPlay = () => token === loadToken && token === elementToken && usePlayer.getState().playing;
   try {
     await audio.play();
   } catch (e) {
@@ -215,6 +246,7 @@ async function playSafe(track: Track, url: string, token: number) {
     if (isYouTubeAudio(track) && nativeFetch && !isTauri && !url.startsWith('blob:')) {
       const source = await viaNativeBlob(url, token);
       await attach(source, 'progressive', token, true);
+      if (token === loadToken) seekElement(usePlayer.getState().position);
       if (shouldPlay()) await audio.play();
       return;
     }
@@ -269,12 +301,13 @@ async function onUnavailable(track: Track, e: Error, sourceTrack = alternates.ge
   if (!isCurrentLoad(token, track.key)) return;
   console.warn('[player]', track.title, e);
   const st = usePlayer.getState();
-  st.patch({ loading: false, error: e.message });
+  const skip = useSettings.getState().skipUnavailable && st.playing && st.index + 1 < st.queue.length;
+  st.patch({ loading: false, error: e.message, ...(skip ? {} : { playing: false }) });
   if (useSettings.getState().islandPlayer) pushNotice({ kind: 'warn', text: tr('Track unavailable', 'Трек недоступен'), detail: track.title });
   else toast(`«${track.title}» — ${navigator.language.startsWith('ru') ? 'недоступен' : 'unavailable'}`);
-  if (useSettings.getState().skipUnavailable && st.index + 1 < st.queue.length) {
+  if (skip) {
     setTimeout(() => {
-      if (isCurrentLoad(token, track.key) && usePlayer.getState().playing) usePlayer.getState().next(true);
+      if (isCurrentLoad(token, track.key) && usePlayer.getState().playing) usePlayer.getState().next();
     }, 400);
   }
 }
@@ -285,19 +318,24 @@ audio.addEventListener('timeupdate', () => {
   if (!audio.paused) trackListening(audio.currentTime);
 });
 
-// Collect media seconds from the active output. Explicit seeks reset the baseline.
-let statPlayback: { key: string; restart: number; position: number; seconds: number; counted: boolean } | null = null;
+// Count elapsed listening time while the active output makes progress.
+let statPlayback: { key: string; restart: number; position: number; sampledAt: number; seconds: number; counted: boolean } | null = null;
 function trackListening(position: number) {
   const player = usePlayer.getState();
   const track = player.current();
-  if (!track || !player.playing) return;
+  if (!track || !player.playing || player.loading) return;
+  const now = performance.now();
   if (!statPlayback || statPlayback.key !== track.key || statPlayback.restart !== player.restart) {
-    statPlayback = { key: track.key, restart: player.restart, position, seconds: 0, counted: false };
+    statPlayback = { key: track.key, restart: player.restart, position, sampledAt: now, seconds: 0, counted: false };
     return;
   }
-  const elapsed = position - statPlayback.position;
+  const advance = position - statPlayback.position;
+  const wallSeconds = (now - statPlayback.sampledAt) / 1000;
   statPlayback.position = position;
-  if (elapsed <= 0 || elapsed > 2) return;
+  statPlayback.sampledAt = now;
+  const rate = hasCastOutput() ? 1 : player.rate;
+  const elapsed = Math.min(wallSeconds, advance / rate);
+  if (elapsed <= 0) return;
   useStats.getState().add(track.artist, elapsed);
   statPlayback.seconds += elapsed;
   if (!statPlayback.counted && statPlayback.seconds >= 30) {
@@ -307,6 +345,10 @@ function trackListening(position: number) {
 }
 
 usePlayer.subscribe((state, previous) => {
+  if (statPlayback && (state.playing !== previous.playing || state.loading !== previous.loading || state.rate !== previous.rate)) {
+    statPlayback.position = state.position;
+    statPlayback.sampledAt = performance.now();
+  }
   if (hasCastOutput() && useCast.getState().state === 'playing' && state.position !== previous.position) {
     trackListening(state.position);
   }
@@ -326,6 +368,7 @@ audio.addEventListener('playing', () => {
     audio.pause();
     return;
   }
+  clearTimeout(hlsStartup);
   st.patch({ loading: false });
 });
 audio.addEventListener('waiting', () => {
@@ -349,7 +392,9 @@ audio.addEventListener('error', () => {
     viaNativeBlob(src, token)
       .then(async (u) => {
         await attach(u, 'progressive', token, true);
-        if (isCurrentLoad(token, t.key) && usePlayer.getState().playing) return audio.play();
+        if (!isCurrentLoad(token, t.key)) return;
+        seekElement(usePlayer.getState().position);
+        if (usePlayer.getState().playing) return audio.play();
       })
       .catch((e) => { if (isCurrentLoad(token, t.key)) void onUnavailable(t, e, sourceTrack); });
     return;
@@ -381,7 +426,10 @@ window.addEventListener('sonara-cast-finished', () => void onEnded());
 
 export const seek = (t: number) => {
   if (!Number.isFinite(t)) return;
-  if (statPlayback) statPlayback.position = t;
+  if (statPlayback) {
+    statPlayback.position = t;
+    statPlayback.sampledAt = performance.now();
+  }
   if (elementToken !== loadToken && !hasCastOutput()) {
     usePlayer.getState().patch({ position: t });
     return;
@@ -414,23 +462,26 @@ export const setVolume = (v: number) => {
 
 /** Speed in steps of 0.05 between 0.5 and 1.5. Pitch changes with it, as on a record. */
 export const setRate = (r: number) => {
+  if (!Number.isFinite(r)) return;
   const rate = Math.min(1.5, Math.max(0.5, Math.round(r * 20) / 20));
   if (rate === usePlayer.getState().rate) return;
   if (rate === 1) {
-    ++speedToken;
+    invalidateSpeed();
     bufferingKey = null;
   }
   usePlayer.getState().patch({ rate });
   if (!usesBuffer()) return void applyRate(rate);
   // Linux (WebKitGTK): the element stays at 1x; the speed comes from the decoded buffer.
   const cur = usePlayer.getState().current();
-  if (!cur || hasCastOutput() || loadedKey !== cur.key || loadingToken === loadToken) return;
+  if (!cur || hasCastOutput() || loadedKey !== cur.key || elementToken !== loadToken) return;
   if (rate === 1) {
     // Back to the element: continue from where the sound is.
-    const from = rateEngine.hasBuffer(cur.key) ? rateEngine.pause() : audio.currentTime;
+    const from = rateEngine.hasBuffer(cur.key) ? rateEngine.pause() : usePlayer.getState().position;
     rateEngine.stop();
     seekElement(from);
-    if (usePlayer.getState().playing) audio.play().catch(() => {});
+    const state = usePlayer.getState();
+    if (state.playing) audio.play().catch(() => {});
+    else state.patch({ loading: false });
     return;
   }
   if (rateEngine.hasBuffer(cur.key)) return void rateEngine.setRate(rate);
@@ -441,15 +492,20 @@ export const setRate = (r: number) => {
   void playBuffered(cur, from);
 };
 
-function seekElement(t: number) {
-  const token = loadToken;
-  const go = () => {
-    if (token !== loadToken) return;
-    audio.currentTime = Math.max(0, Math.min(t, Number.isFinite(audio.duration) ? audio.duration : t));
-  };
-  if (audio.readyState >= 1) go();
-  else audio.addEventListener('loadedmetadata', go, { once: true });
+function applyPendingSeek() {
+  const request = pendingSeek;
+  if (!request || request.token !== loadToken || elementToken !== loadToken || audio.readyState < 1) return;
+  pendingSeek = null;
+  const t = request.position;
+  audio.currentTime = Math.max(0, Math.min(t, Number.isFinite(audio.duration) ? audio.duration : t));
 }
+
+function seekElement(t: number) {
+  pendingSeek = { token: loadToken, position: t };
+  applyPendingSeek();
+}
+
+audio.addEventListener('loadedmetadata', applyPendingSeek);
 
 /** Linux (WebKitGTK), speed other than 1×: the element is not used for sound. */
 const speedByBuffer = () => usesBuffer() && usePlayer.getState().rate !== 1;
@@ -461,12 +517,13 @@ const speedByBuffer = () => usesBuffer() && usePlayer.getState().rate !== 1;
 const usesBuffer = () => !nativeRate;
 
 /** The track as one decoded buffer for rateEngine: offline copy first (if matching source), then active stream. */
-async function speedBuffer(track: Track, current: () => boolean) {
+async function speedBuffer(track: Track, current: () => boolean, signal: AbortSignal) {
   if (rateEngine.hasBuffer(track.key)) return;
+  if (track.duration > rateEngine.MAX_RATE_SECONDS) throw new Error('Track exceeds the speed buffer limit');
   const source = alternates.get(track.key) ?? track;
   const local = source.key === track.key && !streamOnly.has(track.key) ? await offlineBlob(track.key) : null;
   if (!current()) return;
-  const blob = local ?? (await fetchAudioFile(await api.stream(source)));
+  const blob = local ?? (await fetchAudioFile(await api.stream(source), undefined, current, signal));
   if (current()) await rateEngine.load(track.key, blob, current);
 }
 
@@ -483,31 +540,28 @@ function setSpeedHandlers() {
 /** Plays `track` from `from` through Web Audio at the chosen speed. Falls back to 1× if it cannot. */
 async function playBuffered(track: Track, from: number) {
   const token = loadToken;
-  const request = ++speedToken;
+  const request = invalidateSpeed();
+  const controller = new AbortController();
+  speedAbort = controller;
   bufferingKey = track.key;
   const positionAtStart = usePlayer.getState().position;
   const current = () => request === speedToken && isCurrentLoad(token, track.key) && speedByBuffer() && !hasCastOutput();
   try {
-    await speedBuffer(track, current);
+    await speedBuffer(track, current, controller.signal);
   } catch (e) {
     if (current()) {
       console.warn('[speed] cannot decode, playing at 1x:', track.title, e);
       toast(tr('Speed is not available for this track', 'Скорость для этого трека недоступна'));
       usePlayer.getState().patch({ rate: 1 });
-      return void load(track, from);
+      return void load(track, usePlayer.getState().position);
     }
   } finally {
-    if (request === speedToken && bufferingKey === track.key) bufferingKey = null;
-  }
-  if (!current()) {
-    if (isCurrentLoad(token, track.key) && !speedByBuffer() && !hasCastOutput()) {
-      const state = usePlayer.getState();
-      seekElement(state.position);
-      if (state.playing) await audio.play().catch(() => {});
-      else state.patch({ loading: false });
+    if (request === speedToken) {
+      speedAbort = null;
+      if (bufferingKey === track.key) bufferingKey = null;
     }
-    return;
   }
+  if (!current()) return;
   setSpeedHandlers();
   rateEngine.setRate(usePlayer.getState().rate);
   rateEngine.setVolume(usePlayer.getState().volume);
@@ -522,7 +576,7 @@ async function playBuffered(track: Track, from: number) {
  * GStreamer) any playbackRate other than 1 stops playback and can crash the web process, so there
  * the speed comes from a decoded buffer instead (rateEngine.ts).
  */
-export const nativeRate = /Android/i.test(navigator.userAgent) || !/Linux/i.test(navigator.userAgent);
+export const nativeRate = !isTauri || !/Linux/i.test(navigator.userAgent);
 
 /**
  * Speed of the element. A new source starts at defaultPlaybackRate (set here), and the rate itself
@@ -545,7 +599,7 @@ usePlayer.subscribe((s, prev) => {
   if (cur?.key !== prevKey) {
     prevKey = cur?.key;
     ++loadToken;
-    ++speedToken;
+    invalidateSpeed();
     bufferingKey = null;
     loadingToken = null;
     rateEngine.stop();
@@ -553,7 +607,10 @@ usePlayer.subscribe((s, prev) => {
     quiet();
     if (cur && s.playing) void load(cur, s.position);
     // Paused and the track changed (shuffle, queue edits): the old position must not carry over.
-    else if (cur) usePlayer.setState({ loading: false, ...(s.restart === prev.restart && { position: 0 }) });
+    else if (cur) usePlayer.setState({
+      loading: false, duration: cur.duration || 0, buffered: 0, error: null,
+      ...(s.restart === prev.restart && { position: 0 }),
+    });
     else if (!cur) {
       audio.pause();
       resetSource();
@@ -565,16 +622,24 @@ usePlayer.subscribe((s, prev) => {
   }
   if (s.restart !== prev.restart) {
     if (!cur) return;
-    if (loadedKey !== cur.key || loadingToken === loadToken) {
-      if (s.playing) void load(cur, s.position);
+    if (!s.playing) {
+      if (hasCastOutput()) castSetPlaying(false);
+      rateEngine.pause();
+      quiet();
+      seek(s.position);
+      return;
+    }
+    const castOutput = hasCastOutput();
+    if (castOutput ? useCast.getState().state === 'idle'
+      : loadedKey !== cur.key || elementToken !== loadToken || loadingToken === loadToken) {
+      void load(cur, s.position);
       return;
     }
     seek(s.position);
-    if (!s.playing) return;
     if (hasCastOutput()) castSetPlaying(true);
     else if (speedByBuffer()) {
       if (rateEngine.hasBuffer(cur.key)) rateEngine.play();
-      else void playBuffered(cur, s.position);
+      else if (bufferingKey !== cur.key) void playBuffered(cur, s.position);
     } else void audio.play().catch(() => {});
     return;
   }
@@ -585,10 +650,10 @@ usePlayer.subscribe((s, prev) => {
   }
   if (s.playing) {
     if (loadingToken === loadToken) return;
-    if (loadedKey !== cur.key) return void load(cur, s.position);
+    if (loadedKey !== cur.key || elementToken !== loadToken) return void load(cur, s.position);
     if (speedByBuffer()) {
       if (rateEngine.hasBuffer(cur.key)) rateEngine.play();
-      else void playBuffered(cur, s.position);
+      else if (bufferingKey !== cur.key) void playBuffered(cur, s.position);
       return;
     }
     const token = loadToken;

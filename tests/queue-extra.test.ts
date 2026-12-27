@@ -165,3 +165,17 @@ test('the persisted state caps the queue at 200 entries', () => {
   assert.ok(snapshot.queue.length <= 200);
   assert.equal(snapshot.queue[snapshot.index]?.id, 'q221');
 });
+
+test('queue persistence bounds both orders when a track appears many times', () => {
+  reset();
+  const a = track('a');
+  const b = track('b');
+  usePlayer.getState().playQueue([a, ...Array(299).fill(b)], 250);
+  const snapshot = usePlayer.persist.getOptions().storage?.getItem('sonara.player');
+  assert.ok(snapshot && !('then' in snapshot));
+  const { queue, baseQueue, index } = snapshot.state;
+  assert.equal(queue.length, 150);
+  assert.equal(baseQueue.length, 150);
+  assert.equal(queue[index].key, b.key);
+  assert.deepEqual(baseQueue.map((entry) => entry.key), queue.map((entry) => entry.key));
+});

@@ -26,12 +26,14 @@ const fromBase64 = (b64: string) => {
 };
 
 const capacitorFetch: Fetcher = async (url, init = {}) => {
+  init.signal?.throwIfAborted();
   const headers = toRecord(init.headers);
   const binary = BINARY.test(new URL(url).hostname) || BINARY_HINT in headers;
   delete headers[BINARY_HINT];
   // YouTube through the DPI bypass: from Chromium, see platform/dpi.ts.
   const dpi = await import('./dpi');
   if (dpi.viaPage(new URL(url).hostname)) return dpi.pageFetch(url, { ...init, headers }, binary);
+  init.signal?.throwIfAborted();
   const r = await CapacitorHttp.request({
     url,
     method: init.method ?? 'GET',
@@ -42,6 +44,7 @@ const capacitorFetch: Fetcher = async (url, init = {}) => {
     connectTimeout: 15_000,
     readTimeout: 30_000,
   });
+  init.signal?.throwIfAborted();
   const body = binary && typeof r.data === 'string' ? fromBase64(r.data) : typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
   return new Response(r.status === 204 ? null : body, { status: r.status, headers: r.headers });
 };
@@ -74,7 +77,10 @@ const tauriNativeFetch: Fetcher = async (url, init = {}) => {
   const { bypassProxy } = await import('./dpi');
   const proxy = bypassProxy();
   // Never wait forever: a handshake DPI drops gets no answer at all.
-  const signal = init.signal ?? AbortSignal.timeout(30_000);
+  const timeout = AbortSignal.timeout(30_000);
+  const signal = init.signal && typeof AbortSignal.any === 'function'
+    ? AbortSignal.any([init.signal, timeout])
+    : init.signal ?? timeout;
   return tauriFetch(url, { ...init, headers, signal, ...(proxy ? { proxy: { all: proxy } } : {}) } as RequestInit);
 };
 

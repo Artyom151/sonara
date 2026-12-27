@@ -27,6 +27,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
+      - run: TESTS_OFFLINE=1 pnpm test
       - run: pnpm build
       - name: Smoke test (~6.1" Android screens)
         run: |

@@ -26,3 +26,20 @@ test('a refused yandex token falls back to anonymous requests', async () => {
   await api.ym.search('again');
   assert.deepEqual(auths, ['OAuth y0_wrong_scopes', null, null]);
 });
+
+test('cancelling a catalog search reaches active network requests', async () => {
+  const requestSignals: AbortSignal[] = [];
+  const api = createCoreApi(async (url, init) => {
+    if (!url.startsWith('https://api.deezer.com/')) return new Response('');
+    const signal = init?.signal;
+    assert.ok(signal);
+    requestSignals.push(signal);
+    return new Promise<Response>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));
+  });
+  const controller = new AbortController();
+  const result = api.search('cancel me', 'deezer', { signal: controller.signal });
+  assert.equal(requestSignals.length, 4);
+  controller.abort();
+  await assert.rejects(result, { name: 'AbortError' });
+  assert.ok(requestSignals.every((signal) => signal.aborted));
+});

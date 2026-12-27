@@ -65,6 +65,31 @@ const findTrack = (queue: Track[], track: Track | undefined) => {
   return identity >= 0 ? identity : queue.findIndex((item) => item.key === track?.key);
 };
 
+let snapshot: { queue: Track[]; base: Track[]; from: number; tracks: Track[]; ordered: Track[] } | undefined;
+
+function queueWindow(queue: Track[], base: Track[], from: number) {
+  if (snapshot?.queue === queue && snapshot.base === base && snapshot.from === from) return snapshot;
+  const tracks = queue.slice(from, from + 200);
+  const copies = new Map<Track, number>();
+  for (const track of tracks) copies.set(track, (copies.get(track) ?? 0) + 1);
+  const exact = base.map((track) => {
+    const count = copies.get(track) ?? 0;
+    if (count > 0) copies.set(track, count - 1);
+    return count > 0;
+  });
+  // Persisted arrays are deserialized independently, so match their remaining copies by key.
+  const remaining = new Map<string, number>();
+  for (const [track, count] of copies) remaining.set(track.key, (remaining.get(track.key) ?? 0) + count);
+  const ordered = base.filter((track, index) => {
+    if (exact[index]) return true;
+    const count = remaining.get(track.key) ?? 0;
+    if (count > 0) remaining.set(track.key, count - 1);
+    return count > 0;
+  });
+  snapshot = { queue, base, from, tracks, ordered };
+  return snapshot;
+}
+
 export const usePlayer = create<PlayerState>()(
   persist(
     (set, get) => ({
@@ -195,11 +220,10 @@ export const usePlayer = create<PlayerState>()(
       },
       partialize: (s) => {
         const from = Math.max(0, s.index - 100);
-        const queue = s.queue.slice(from, from + 200);
-        const retained = new Set(queue.map((track) => track.key));
+        const { tracks, ordered } = queueWindow(s.queue, s.baseQueue, from);
         return {
-          queue,
-          baseQueue: s.baseQueue.filter((track) => retained.has(track.key)),
+          queue: tracks,
+          baseQueue: ordered,
           index: s.index - from,
           context: s.context,
           shuffle: s.shuffle,

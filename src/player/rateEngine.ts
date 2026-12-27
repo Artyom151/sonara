@@ -57,7 +57,9 @@ export const isPlaying = () => src !== null;
 /** Decode a whole track. Throws when the browser cannot decode it or it is too long. */
 export async function load(key: string, blob: Blob, current: () => boolean): Promise<void> {
   const c = context();
-  const pcm = await c.decodeAudioData(await blob.arrayBuffer());
+  const data = await blob.arrayBuffer();
+  if (!current()) return;
+  const pcm = await c.decodeAudioData(data);
   if (!current()) return;
   if (pcm.duration > MAX_RATE_SECONDS) throw new Error(`track is ${Math.round(pcm.duration)} s, speed works up to ${MAX_RATE_SECONDS} s`);
   buffer = pcm;

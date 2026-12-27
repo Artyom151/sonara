@@ -1,4 +1,4 @@
-import type { ApiOptions, SonaraApi, Source, Track } from './types';
+import type { ApiOptions, SonaraApi, Source, StreamInfo, Track } from './types';
 
 /** Talks to the local Sonara server (server/index.ts). */
 export function createHttpApi(base = '', getOptions: () => ApiOptions = () => ({})): SonaraApi {
@@ -31,7 +31,7 @@ export function createHttpApi(base = '', getOptions: () => ApiOptions = () => ({
     related: (track) => get('related', { track: t(track) }),
     tagTracks: (tag) => get('tag', { tag }),
     async stream(track) {
-      const s = await get<{ url: string; kind: 'progressive' | 'hls' }>('stream', { track: t(track) });
+      const s = await get<StreamInfo>('stream', { track: t(track) });
       return { ...s, url: s.url.startsWith('/') ? base + s.url : s.url };
     },
     lyrics: (track) => get('lyrics', { track: t(track) }),

@@ -28,12 +28,13 @@ export const audioMime = (url: string) => new URL(url, location.href).searchPara
 export async function downloadRanged(
   url: string,
   fetcher: Fetcher,
-  opts: { headers?: Record<string, string>; alive?: () => boolean; onProgress?: (p: number) => void } = {},
+  opts: { headers?: Record<string, string>; alive?: () => boolean; signal?: AbortSignal; onProgress?: (p: number) => void } = {},
 ): Promise<ArrayBuffer[]> {
   const alive = opts.alive ?? (() => true);
   const get = async (from: number, to: number) => {
     for (let attempt = 0; ; attempt++) {
-      const r = await fetcher(url, { headers: { ...opts.headers, [BINARY_HINT]: '1', Range: `bytes=${from}-${to}` } });
+      if (!alive()) throw new Error('superseded');
+      const r = await fetcher(url, { signal: opts.signal, headers: { ...opts.headers, [BINARY_HINT]: '1', Range: `bytes=${from}-${to}` } });
       if (r.status === 200 && from === 0) {
         const buf = await r.arrayBuffer();
         return { buf, total: buf.byteLength };
@@ -89,6 +90,7 @@ export async function downloadRanged(
  */
 async function hlsPiece(fetcher: Fetcher, url: string, init?: RequestInit): Promise<ArrayBuffer> {
   for (let attempt = 0; ; attempt++) {
+    init?.signal?.throwIfAborted();
     try {
       const r = await fetcher(url, init);
       if (r.ok) {
@@ -98,7 +100,7 @@ async function hlsPiece(fetcher: Fetcher, url: string, init?: RequestInit): Prom
       }
       if (r.status !== 429 && r.status < 500 && attempt >= 1) throw new Error(`HTTP ${r.status}`);
     } catch (e) {
-      if (attempt >= 3) throw e;
+      if (attempt >= 3 || init?.signal?.aborted) throw e;
     }
     await new Promise((res) => setTimeout(res, 400 * (attempt + 1)));
   }
@@ -121,8 +123,8 @@ export async function looksLikeAudio(b: Blob): Promise<boolean> {
 
 
 /** HLS pieces kept apart: the init section (if any), the media segments and their durations. */
-async function hlsParts(url: string, fetcher: Fetcher, onProgress?: (p: number) => void, alive = () => true) {
-  const playlist = await fetcher(url);
+async function hlsParts(url: string, fetcher: Fetcher, onProgress?: (p: number) => void, alive = () => true, signal?: AbortSignal) {
+  const playlist = await fetcher(url, { signal });
   if (!playlist.ok) throw new Error(`HTTP ${playlist.status}`);
   const text = await playlist.text();
   if (/#EXT-X-KEY:METHOD=(?!NONE)/.test(text)) throw new Error('Protected stream');
@@ -132,11 +134,11 @@ async function hlsParts(url: string, fetcher: Fetcher, onProgress?: (p: number) 
   if (!segs.length) throw new Error('empty playlist');
   const durations = [...text.matchAll(/#EXTINF:([\d.]+)/g)].map((m) => Number(m[1]));
   console.info(`[hls] ${segs.length} segments, init ${initUri ? 'yes' : 'no'}, first ${segs[0].slice(-60)}`);
-  const init = initUri ? await hlsPiece(fetcher, abs(initUri)) : undefined;
+  const init = initUri ? await hlsPiece(fetcher, abs(initUri), { signal }) : undefined;
   const out: ArrayBuffer[] = [];
   for (let i = 0; i < segs.length; i++) {
     if (!alive()) throw new Error('superseded');
-    out.push(await hlsPiece(fetcher, abs(segs[i])));
+    out.push(await hlsPiece(fetcher, abs(segs[i]), { signal }));
     onProgress?.((i + 1) / segs.length);
   }
   return { init, segs: out, durations };
@@ -148,7 +150,7 @@ export type StreamParts =
   | { kind: 'hls'; init?: ArrayBuffer; segs: ArrayBuffer[]; durations: number[]; mime: string };
 
 /** The pieces of a resolved stream, from any platform (used for offline downloads). */
-export async function fetchStreamParts(s: StreamInfo, onProgress?: (p: number) => void, alive?: () => boolean): Promise<StreamParts> {
+export async function fetchStreamParts(s: StreamInfo, onProgress?: (p: number) => void, alive?: () => boolean, signal?: AbortSignal): Promise<StreamParts> {
   let url = s.url;
   // The hint header only means something to the native fetch: a browser would need a CORS preflight for it.
   let fetcher: Fetcher = (u, i) => {
@@ -166,14 +168,14 @@ export async function fetchStreamParts(s: StreamInfo, onProgress?: (p: number) =
     if (/\.googlevideo\.com\//.test(url)) headers = { 'User-Agent': YT_UA };
   }
   const mime = s.kind === 'hls' ? (s.mime?.split(';')[0] ?? 'audio/mpeg') : (s.mime?.split(';')[0] ?? audioMime(s.url));
-  if (s.kind === 'hls') return { kind: 'hls', ...(await hlsParts(url, fetcher, onProgress, alive)), mime };
-  const parts = await downloadRanged(url, fetcher, { headers, onProgress, alive });
+  if (s.kind === 'hls') return { kind: 'hls', ...(await hlsParts(url, fetcher, onProgress, alive, signal)), mime };
+  const parts = await downloadRanged(url, fetcher, { headers, onProgress, alive, signal });
   return { kind: 'file', blob: new Blob(parts, { type: mime }) };
 }
 
 /** The whole audio file of a resolved stream (HLS pieces joined). */
-export async function fetchAudioFile(s: StreamInfo, onProgress?: (p: number) => void): Promise<Blob> {
-  const p = await fetchStreamParts(s, onProgress);
+export async function fetchAudioFile(s: StreamInfo, onProgress?: (p: number) => void, alive?: () => boolean, signal?: AbortSignal): Promise<Blob> {
+  const p = await fetchStreamParts(s, onProgress, alive, signal);
   if (p.kind === 'file') return p.blob;
   return new Blob([...(p.init ? [p.init] : []), ...p.segs], { type: p.mime });
 }

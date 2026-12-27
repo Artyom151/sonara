@@ -77,6 +77,7 @@ export interface SearchResult {
 export interface StreamInfo {
   url: string;
   kind: 'progressive' | 'hls';
+  preview?: boolean;
   mime?: string;
 }
 

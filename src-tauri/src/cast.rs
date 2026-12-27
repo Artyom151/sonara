@@ -21,6 +21,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
+use tokio::sync::oneshot;
 
 const NS_CONNECTION: &str = "urn:x-cast:com.google.cast.tp.connection";
 const NS_HEARTBEAT: &str = "urn:x-cast:com.google.cast.tp.heartbeat";
@@ -183,10 +184,12 @@ pub struct LoadArgs {
     autoplay: bool,
 }
 
+type LoadReply = oneshot::Sender<Result<i64, String>>;
+
 enum Cmd {
-    Load(LoadArgs),
-    Play(bool),
-    Seek(f64),
+    Load(LoadArgs, LoadReply),
+    Play(bool, i64),
+    Seek(f64, i64),
     Volume(f64),
     Close,
 }
@@ -214,7 +217,8 @@ struct Io {
     app: Option<(String, String)>,
     media_session: Option<i64>,
     launching: bool,
-    pending: Option<LoadArgs>,
+    pending: Option<(LoadArgs, LoadReply)>,
+    loading: Option<(u64, LoadReply)>,
 }
 
 impl Io {
@@ -261,7 +265,7 @@ impl Io {
         self.write(PLATFORM, NS_RECEIVER, json!({ "type": "LAUNCH", "appId": DEFAULT_RECEIVER, "requestId": id }))
     }
 
-    fn load(&mut self, a: &LoadArgs) -> Result<(), String> {
+    fn load(&mut self, a: &LoadArgs, reply: LoadReply) -> Result<(), String> {
         let Some((transport, session)) = self.app.clone() else { return Ok(()) };
         let id = self.rid();
         let mut metadata = json!({ "metadataType": 3, "title": a.title, "artist": a.artist });
@@ -273,6 +277,7 @@ impl Io {
             media["duration"] = json!(d);
         }
         self.media_session = None;
+        self.loading = Some((id, reply));
         self.write(
             &transport,
             NS_MEDIA,
@@ -304,36 +309,60 @@ impl Io {
                         self.write(&transport, NS_CONNECTION, json!({ "type": "CONNECT" }))?;
                         self.app = Some((transport, session));
                         self.launching = false;
-                        if let Some(p) = self.pending.take() {
-                            self.load(&p)?;
+                        if let Some((args, reply)) = self.pending.take() {
+                            self.load(&args, reply)?;
                         }
                     }
                     None if self.app.is_some() => {
                         // The app was closed on the TV / by another sender.
                         self.app = None;
-                        self.media_session = None;
-                        let _ = app.emit("cast-status", json!({ "state": "idle", "position": 0.0, "idleReason": "cancelled" }));
+                        self.loading = None;
+                        if let Some(media_session) = self.media_session.take() {
+                            let _ = app.emit("cast-status", json!({ "state": "idle", "idleReason": "cancelled", "mediaSessionId": media_session }));
+                        }
                     }
                     _ => {}
                 }
             }
+            (NS_RECEIVER, "LAUNCH_ERROR") => {
+                self.launching = false;
+                if let Some((_, reply)) = self.pending.take() {
+                    let _ = reply.send(Err("receiver app failed to launch".to_string()));
+                }
+            }
             (NS_MEDIA, "MEDIA_STATUS") => {
+                let request = v["requestId"].as_u64();
                 if let Some(e) = v["status"].as_array().and_then(|a| a.first()) {
-                    self.media_session = e["mediaSessionId"].as_i64().or(self.media_session);
+                    let Some(media_session) = e["mediaSessionId"].as_i64() else { return Ok(()) };
+                    if self.loading.as_ref().is_some_and(|(id, _)| Some(*id) == request) {
+                        if let Some((_, reply)) = self.loading.take() {
+                            let state = e["playerState"].as_str().unwrap_or("IDLE");
+                            if state != "IDLE" && reply.send(Ok(media_session)).is_ok() {
+                                self.media_session = Some(media_session);
+                            }
+                        }
+                    }
+                    if self.media_session != Some(media_session) {
+                        return Ok(());
+                    }
                     let _ = app.emit(
                         "cast-status",
                         json!({
                             "state": e["playerState"].as_str().unwrap_or("IDLE").to_lowercase(),
-                            "position": e["currentTime"].as_f64().unwrap_or(0.0),
+                            "position": e["currentTime"].as_f64(),
                             "duration": e["media"]["duration"].as_f64(),
                             "idleReason": e["idleReason"].as_str().map(|s| s.to_lowercase()),
+                            "mediaSessionId": media_session,
                         }),
                     );
                 }
             }
-            (NS_MEDIA, "LOAD_FAILED" | "INVALID_REQUEST" | "LOAD_CANCELLED") => {
-                let reason = if m.payload.contains("LOAD_CANCELLED") { "interrupted" } else { "error" };
-                let _ = app.emit("cast-status", json!({ "state": "idle", "position": 0.0, "idleReason": reason }));
+            (NS_MEDIA, reason @ ("LOAD_FAILED" | "INVALID_REQUEST" | "LOAD_CANCELLED")) => {
+                if self.loading.as_ref().is_some_and(|(id, _)| Some(*id) == v["requestId"].as_u64()) {
+                    if let Some((_, reply)) = self.loading.take() {
+                        let _ = reply.send(Err(reason.to_string()));
+                    }
+                }
             }
             _ => {}
         }
@@ -351,18 +380,23 @@ fn io_loop(app: AppHandle, session: Arc<Session>, mut io: Io, rx: Receiver<Cmd>)
             while let Ok(cmd) = rx.try_recv() {
                 match cmd {
                     Cmd::Close => return Ok(()),
-                    Cmd::Load(a) => {
+                    Cmd::Load(args, reply) => {
                         if io.app.is_some() {
-                            io.load(&a)?;
+                            io.load(&args, reply)?;
                         } else {
-                            io.pending = Some(a);
+                            io.pending = Some((args, reply));
                             if !io.launching {
                                 io.launch()?;
                             }
                         }
                     }
-                    Cmd::Play(on) => io.media_cmd(if on { "PLAY" } else { "PAUSE" }, json!({}))?,
-                    Cmd::Seek(t) => io.media_cmd("SEEK", json!({ "currentTime": t }))?,
+                    Cmd::Play(on, id) if io.media_session == Some(id) => {
+                        io.media_cmd(if on { "PLAY" } else { "PAUSE" }, json!({}))?;
+                    }
+                    Cmd::Seek(t, id) if io.media_session == Some(id) => {
+                        io.media_cmd("SEEK", json!({ "currentTime": t }))?;
+                    }
+                    Cmd::Play(..) | Cmd::Seek(..) => {},
                     Cmd::Volume(v) => {
                         let id = io.rid();
                         io.write(PLATFORM, NS_RECEIVER, json!({ "type": "SET_VOLUME", "requestId": id, "volume": { "level": v } }))?;
@@ -371,6 +405,7 @@ fn io_loop(app: AppHandle, session: Arc<Session>, mut io: Io, rx: Receiver<Cmd>)
             }
             if last_ping.elapsed() > Duration::from_secs(5) {
                 io.write(PLATFORM, NS_HEARTBEAT, json!({ "type": "PING" }))?;
+                io.media_cmd("GET_STATUS", json!({}))?;
                 last_ping = Instant::now();
             }
             if let Some(m) = io.read()? {
@@ -391,9 +426,9 @@ fn io_loop(app: AppHandle, session: Arc<Session>, mut io: Io, rx: Receiver<Cmd>)
     if let Ok(mut s) = slot().lock() {
         if s.as_ref().is_some_and(|x| Arc::ptr_eq(x, &session)) {
             *s = None;
+            let _ = app.emit("cast-closed", ());
         }
     }
-    let _ = app.emit("cast-closed", ());
 }
 
 /* ───────── Commands ───────── */
@@ -448,7 +483,7 @@ pub async fn cast_connect(app: AppHandle, host: String, port: u16) -> Result<(),
         let (tx, rx) = channel();
         let session = Arc::new(Session { tx, alive: AtomicBool::new(true) });
         *slot().lock().map_err(|e| e.to_string())? = Some(Arc::clone(&session));
-        let io = Io { tls, buf: Vec::new(), request: 0, app: None, media_session: None, launching: false, pending: None };
+        let io = Io { tls, buf: Vec::new(), request: 0, app: None, media_session: None, launching: false, pending: None, loading: None };
         std::thread::spawn(move || io_loop(app, session, io, rx));
         Ok(())
     })
@@ -466,18 +501,23 @@ pub fn cast_disconnect() {
 }
 
 #[tauri::command]
-pub fn cast_load(args: LoadArgs) -> Result<(), String> {
-    send(Cmd::Load(args))
+pub async fn cast_load(args: LoadArgs) -> Result<i64, String> {
+    let (reply, result) = oneshot::channel();
+    send(Cmd::Load(args, reply))?;
+    tokio::time::timeout(Duration::from_secs(15), result)
+        .await
+        .map_err(|_| "receiver did not acknowledge LOAD".to_string())?
+        .map_err(|_| "LOAD superseded or connection closed".to_string())?
 }
 
 #[tauri::command]
-pub fn cast_play(on: bool) -> Result<(), String> {
-    send(Cmd::Play(on))
+pub fn cast_play(on: bool, media_session_id: i64) -> Result<(), String> {
+    send(Cmd::Play(on, media_session_id))
 }
 
 #[tauri::command]
-pub fn cast_seek(position: f64) -> Result<(), String> {
-    send(Cmd::Seek(position))
+pub fn cast_seek(position: f64, media_session_id: i64) -> Result<(), String> {
+    send(Cmd::Seek(position, media_session_id))
 }
 
 #[tauri::command]

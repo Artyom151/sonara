@@ -18,7 +18,7 @@ tauri-build = { version = "2.7.1", features = [] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.12.1", features = ["tray-icon", "devtools"] }
+tauri = { version = "~2.12.1", features = ["tray-icon", "devtools"] }
 tokio = { version = "1", features = ["sync", "time"] }
 tauri-plugin-log = "2"
 # Chromecast: mDNS discovery + the Cast v2 protocol over TLS (src/cast.rs). rustls with ring only:
@@ -27,7 +27,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 mdns-sd = "0.13"
 # Native, CORS-free fetch for the in-app backend. `unsafe-headers` lets youtubei.js
 # set User-Agent / Origin like the official clients do.
-tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
+tauri-plugin-http = { version = "~2.8.0", features = ["unsafe-headers"] }
 tauri-plugin-opener = "2"
 discord-rich-presence = "1.1.0"
 # Local media proxy for YouTube audio (src/media_proxy.rs).

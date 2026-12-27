@@ -4,7 +4,7 @@ import type { Fetcher, Playlist, StreamInfo, Track } from './types';
 /**
  * Yandex Music (unofficial mobile API, https://api.music.yandex.net).
  * Search and similar tracks work without an account. Full tracks need an OAuth token issued to the
- * Yandex Music app (its music scopes) and a Plus subscription: VITE_YANDEX_MUSIC_TOKEN in .env.
+ * Yandex Music app (its music scopes) and a Plus subscription: a token in Sources or YANDEX_MUSIC_TOKEN on the server.
  * A token from another app is refused ("missing-required-scopes"); then, and without a token,
  * Yandex itself only serves its 30-second previews. Tracks never play from another service.
  */
@@ -28,14 +28,14 @@ export class YandexMusic {
     return !!this.token() && !this.tokenRefused;
   }
 
-  private async get(path: string, withToken = this.hasToken): Promise<any> {
+  private async get(path: string, withToken = this.hasToken, signal?: AbortSignal): Promise<any> {
     const headers: Record<string, string> = { 'X-Yandex-Music-Client': 'YandexMusicAndroid/24023621' };
     if (withToken) headers.Authorization = `OAuth ${this.token()}`;
-    const r = await this.fetcher(`${API}${path}`, { headers });
+    const r = await this.fetcher(`${API}${path}`, { headers, signal });
     if (withToken && (r.status === 401 || r.status === 403)) {
       console.warn(`[yandex] token refused (HTTP ${r.status}): use a token issued to Yandex Music with its music permissions; falling back to 30-second previews`);
       this.tokenRefused = true;
-      return this.get(path, false);
+      return this.get(path, false, signal);
     }
     if (!r.ok) throw new Error(`Yandex Music ${r.status} ${path}`);
     return (await r.json()).result;
@@ -143,11 +143,11 @@ export class YandexMusic {
     return track;
   }
 
-  async search(q: string): Promise<Track[]> {
+  async search(q: string, signal?: AbortSignal): Promise<Track[]> {
     const path = `/search?text=${encodeURIComponent(q)}&type=track&page=0&nocorrect=false`;
-    let r = await this.get(path);
+    let r = await this.get(path, undefined, signal);
     // Some accounts get an empty result where the anonymous search finds the track.
-    if (!r?.tracks?.results?.length && this.hasToken) r = await this.get(path, false);
+    if (!r?.tracks?.results?.length && this.hasToken) r = await this.get(path, false, signal);
     return ((r?.tracks?.results ?? []) as any[]).map(this.mapTrack).filter(Boolean).slice(0, 25) as Track[];
   }
 
@@ -176,6 +176,6 @@ export class YandexMusic {
     const infos = ((await this.get(`/tracks/${id}/download-info`)) ?? []) as any[];
     const best = infos.filter((i) => i.codec === 'mp3').sort((a, b) => b.bitrateInKbps - a.bitrateInKbps)[0] ?? infos[0];
     if (!best) throw new Error('Yandex Music: no download info');
-    return this.link(best);
+    return { ...(await this.link(best)), preview: true };
   }
 }

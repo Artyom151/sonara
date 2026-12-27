@@ -14,6 +14,10 @@ Russian version: [CHANGELOG_ru.md](CHANGELOG_ru.md).
   - Prevented repeated buffer restarts while dragging the speed dial during decode (`bufferingKey`), and ensured `speedBuffer()` follows fallback sources (`alternates` / `streamOnly`).
   - Added unit tests in `tests/rate-engine.test.ts` covering in-place rate ramping, continuous position tracking, micro-fades and smooth volume changes.
 
+- Aligned the JavaScript Tauri API and HTTP plugin with their Rust crate versions so desktop release builds pass dependency checks.
+- Fixed pause, resume, seeking, saved queues with duplicates, and HLS recovery. Desktop Cast now waits for the receiver and scopes commands to the confirmed media session.
+- Improved listening statistics, shared playback and search cancellation. Offline downloads reject previews, and the shared Yandex Music token stays on the server.
+
 ## [2.1.2] - 2026-12-26
 
 ### Added

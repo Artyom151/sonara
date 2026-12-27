@@ -84,15 +84,17 @@ export class SoundCloud {
     throw new Error('SoundCloud client_id not found');
   }
 
-  async get<T = any>(path: string, params: Record<string, string | number | undefined> = {}, retry = true): Promise<T> {
+  async get<T = any>(path: string, params: Record<string, string | number | undefined> = {}, retry = true, signal?: AbortSignal): Promise<T> {
+    signal?.throwIfAborted();
     const id = await this.clientId();
+    signal?.throwIfAborted();
     const url = new URL(path.startsWith('http') ? path : API + path);
     for (const [k, v] of Object.entries(params)) if (v !== undefined) url.searchParams.set(k, String(v));
     url.searchParams.set('client_id', id);
-    const res = await this.fetcher(url.toString(), { headers: { 'User-Agent': UA, Accept: 'application/json' } });
+    const res = await this.fetcher(url.toString(), { signal, headers: { 'User-Agent': UA, Accept: 'application/json' } });
     if ((res.status === 401 || res.status === 403) && retry) {
       await this.clientId(true);
-      return this.get(path, params, false);
+      return this.get(path, params, false, signal);
     }
     if (!res.ok) throw new Error(`SoundCloud ${res.status} ${url.pathname}`);
     return res.json();
@@ -148,8 +150,8 @@ export class SoundCloud {
       .map(this.mapTrack);
   }
 
-  async search(q: string, limit = 30): Promise<Track[]> {
-    const r = await this.get('/search/tracks', { q, limit });
+  async search(q: string, limit = 30, signal?: AbortSignal): Promise<Track[]> {
+    const r = await this.get('/search/tracks', { q, limit }, true, signal);
     return r.collection.filter((t: any) => t.policy !== 'BLOCK').map(this.mapTrack);
   }
 
@@ -158,8 +160,8 @@ export class SoundCloud {
     return r.collection.filter((t: any) => t.policy !== 'BLOCK').map(this.mapTrack);
   }
 
-  async searchPlaylists(q: string, limit = 12): Promise<Playlist[]> {
-    const r = await this.get('/search/playlists', { q, limit });
+  async searchPlaylists(q: string, limit = 12, signal?: AbortSignal): Promise<Playlist[]> {
+    const r = await this.get('/search/playlists', { q, limit }, true, signal);
     return r.collection.map(this.mapPlaylist);
   }
 
@@ -332,7 +334,7 @@ export class SoundCloud {
     for (const pick of candidates) {
       try {
         const r = await this.get<{ url: string }>(pick.url, { track_authorization: t.sc?.auth });
-        return { url: r.url, kind: pick.protocol === 'hls' ? 'hls' : 'progressive', mime: pick.mime };
+        return { url: r.url, kind: pick.protocol === 'hls' ? 'hls' : 'progressive', mime: pick.mime, preview: /\/preview\//.test(pick.url) || /\/preview\//.test(r.url) };
       } catch (e) {
         lastError = e;
       }

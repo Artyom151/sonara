@@ -29,14 +29,14 @@ import YouTubeMusicModule from 'youtube-music-ts-api';
 // CommonJS build: the class is on `.default` when imported from ESM.
 const YouTubeMusic = ((YouTubeMusicModule as any).default ?? YouTubeMusicModule) as typeof YouTubeMusicModule;
 
-// Tokens of the keyed sources come from .env (same names as the apps use).
+// Server-only catalog credentials can be supplied through .env.
 try {
   process.loadEnvFile();
 } catch {
   /* no .env */
 }
 const api = createCoreApi((url, init) => fetch(url, init), undefined, {
-  yandex: () => process.env.VITE_YANDEX_MUSIC_TOKEN || undefined,
+  yandex: () => process.env.YANDEX_MUSIC_TOKEN || undefined,
   soundcloudImport: () => process.env.SOUNDCLOUD_IMPORT_ACCESS_TOKEN?.trim() || undefined,
 });
 
@@ -135,7 +135,7 @@ app.get(
 );
 app.get(
   '/api/search',
-  handle((c) => api.search(c.req.query('q') ?? '', (c.req.query('source') as Source | 'all') ?? 'all', opts(c))),
+  handle((c) => api.search(c.req.query('q') ?? '', (c.req.query('source') as Source | 'all') ?? 'all', { ...opts(c), signal: c.req.raw.signal })),
 );
 app.get('/api/import', handle((c) => api.importLink(c.req.query('url') ?? '')));
 app.get('/api/related', handle((c) => api.related(track(c))));

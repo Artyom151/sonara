@@ -21,9 +21,7 @@ function lazyCoreApi(): SonaraApi {
   const load = () =>
     (core ??= import('./api').then(({ createCoreApi }) => {
       const c = createCoreApi(nativeFetch!, localStore, {
-        // The token entered in Settings first, then the one built in from VITE_YANDEX_MUSIC_TOKEN
-        // (the repository variable of the same name in CI, .env locally).
-        yandex: () => useSettings.getState().yandexToken || import.meta.env.VITE_YANDEX_MUSIC_TOKEN || undefined,
+        yandex: () => useSettings.getState().yandexToken || undefined,
         yandexOwn: () => useSettings.getState().yandexToken || undefined,
       });
       return {
@@ -56,4 +54,4 @@ function lazyCoreApi(): SonaraApi {
   };
 }
 
-export const api: SonaraApi = nativeFetch ? lazyCoreApi() : createHttpApi(import.meta.env.VITE_API_BASE ?? '', options);
+export const api: SonaraApi = nativeFetch ? lazyCoreApi() : createHttpApi(import.meta.env?.VITE_API_BASE ?? '', options);
